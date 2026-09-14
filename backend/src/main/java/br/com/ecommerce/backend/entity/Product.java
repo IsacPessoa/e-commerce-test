@@ -38,5 +38,11 @@ public class Product {
     private LocalDateTime createdAt;
 
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<ProductVariation> variation = new ArrayList<>();
+    private List<ProductVariation> variations = new ArrayList<>();
+
+
+    public void addVariation(ProductVariation variation) {
+        variations.add(variation);
+        variation.setProduct(this);
+    }
 }
