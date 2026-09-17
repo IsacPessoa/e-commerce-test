@@ -1,5 +1,7 @@
 package br.com.ecommerce.backend.controller;
 
+import br.com.ecommerce.backend.dto.LoginRequest;
+import br.com.ecommerce.backend.dto.LoginResponse;
 import br.com.ecommerce.backend.dto.RegisterRequest;
 import br.com.ecommerce.backend.dto.UserResponse;
 import br.com.ecommerce.backend.entity.User;
@@ -28,5 +30,11 @@ public class AuthController {
                 user.getId(), user.getName(), user.getEmail(), user.getCreatedAt());
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @PostMapping("/login")
+    public LoginResponse login(@Valid @RequestBody LoginRequest request) {
+        String token = authService.login(request);
+        return new LoginResponse(token);
     }
 }

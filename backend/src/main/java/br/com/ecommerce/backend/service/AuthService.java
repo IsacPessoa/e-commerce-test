@@ -1,8 +1,10 @@
 package br.com.ecommerce.backend.service;
 
+import br.com.ecommerce.backend.dto.LoginRequest;
 import br.com.ecommerce.backend.dto.RegisterRequest;
 import br.com.ecommerce.backend.entity.User;
 import br.com.ecommerce.backend.exception.EmailAlreadyInUseException;
+import br.com.ecommerce.backend.exception.InvalidCredentialsException;
 import br.com.ecommerce.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -16,6 +18,7 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
 
     public User register(RegisterRequest request) {
         if (userRepository.existsByEmail(request.email())) {
@@ -29,5 +32,16 @@ public class AuthService {
         user.setCreatedAt(LocalDateTime.now());
 
         return userRepository.save(user);
+    }
+
+    public String login(LoginRequest request) {
+        User user = userRepository.findByEmail(request.email())
+                .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
+
+        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            throw new InvalidCredentialsException("Invalid email or password");
+        }
+
+        return jwtService.generateToken(user.getEmail());
     }
 }
