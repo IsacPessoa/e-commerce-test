@@ -81,6 +81,19 @@ public class OrderService {
         return order;
     }
 
+    @Transactional
+    public Order updateStatus(Long id, OrderStatus target, String note) {
+        Order order = orderRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
+
+        if (target == OrderStatus.CANCELED) {
+            cancelOrder(order, note != null && !note.isBlank() ? note : "Canceled by operator");
+        } else {
+            changeStatus(order, target, note != null && !note.isBlank() ? note : "Status updated to " + target);
+        }
+        return order;
+    }
+
     private void changeStatus(Order order, OrderStatus target, String note) {
         if (!order.getStatus().canTransitionTo(target)) {
             throw new InvalidStatusTransitionException(order.getStatus(), target);

@@ -1,0 +1,26 @@
+package br.com.ecommerce.backend.controller;
+
+import br.com.ecommerce.backend.dto.OrderResponse;
+import br.com.ecommerce.backend.dto.UpdateOrderStatusRequest;
+import br.com.ecommerce.backend.service.OrderService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/admin/orders")
+@RequiredArgsConstructor
+public class AdminOrderController {
+
+    private final OrderService orderService;
+
+    @PostMapping("/{id}/status")
+    public OrderResponse updateStatus(@PathVariable Long id,
+                                      @Valid @RequestBody UpdateOrderStatusRequest request) {
+        return OrderResponse.from(orderService.updateStatus(id, request.status(), request.note()));
+    }
+}

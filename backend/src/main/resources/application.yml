@@ -26,6 +26,9 @@ spring:
     error:
       include-stacktrace: never
 
+operator:
+  key: dev-operator-key-change-me
+
 jwt:
   secret: RQoHBv9/cdavBvIRGDsT8UYxPtSi0OAKHiu/aDW7YaQ=
   expiration: 3600000
