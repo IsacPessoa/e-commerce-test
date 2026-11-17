@@ -33,16 +33,17 @@ function parse(text: string): unknown {
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
   const token = tokenStore.get()
   const hasBody = options.body !== undefined
+  const isForm = options.body instanceof FormData // file upload: the browser sets the multipart boundary itself
   const method = options.method ?? (hasBody ? 'POST' : 'GET')
 
   const response = await fetch(path, {
     method,
     headers: {
-      ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
+      ...(hasBody && !isForm ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     },
-    body: hasBody ? JSON.stringify(options.body) : undefined,
+    body: !hasBody ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),
   })
 
   const text = response.status === 204 ? '' : await response.text()

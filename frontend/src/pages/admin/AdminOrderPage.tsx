@@ -1,0 +1,202 @@
+import { useState } from 'react'
+import { useParams, Link } from 'react-router-dom'
+import { api, errorMessage } from '../../api/client'
+import type { AdminOrderDetail, OrderStatus } from '../../api/types'
+import ProductImage from '../../components/ProductImage'
+import { Alert, Breadcrumb, Button, Card, EmptyState, Field, Loading, StatusBadge } from '../../components/ui'
+import { useFetch } from '../../hooks/useFetch'
+import {
+  formatBRL,
+  formatCep,
+  formatDateTime,
+  NEXT_STATUSES,
+  SHIPPING_LABEL,
+  STATUS_LABEL,
+  variationLabel,
+} from '../../lib/format'
+
+export default function AdminOrderPage() {
+  const { id } = useParams()
+  const { data, error, loading, reload } = useFetch<AdminOrderDetail>(`/api/admin/orders/${id}`)
+  const [note, setNote] = useState('')
+  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function changeStatus(status: OrderStatus) {
+    const verb = status === 'CANCELED' ? 'Cancelar o pedido, devolver o estoque e estornar o pagamento?' : `Mudar o status para "${STATUS_LABEL[status]}"? O cliente receberá um e-mail.`
+    if (!window.confirm(verb)) return
+
+    setBusy(true)
+    setMessage(null)
+    try {
+      await api(`/api/admin/orders/${id}/status`, { body: { status, note: note.trim() || null } })
+      setNote('')
+      setMessage({ type: 'success', text: `Status alterado para ${STATUS_LABEL[status]}.` })
+      reload()
+    } catch (e) {
+      setMessage({ type: 'error', text: errorMessage(e) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (loading && !data) return <Loading />
+  if (error && !data) {
+    return (
+      <EmptyState>
+        {error}
+        <Link to="/admin/orders" className="text-terra">
+          Voltar para os pedidos
+        </Link>
+      </EmptyState>
+    )
+  }
+  if (!data) return null
+
+  const { order, customerName, customerEmail } = data
+  const a = order.shippingAddress
+  const next = NEXT_STATUSES[order.status]
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Breadcrumb items={[{ label: 'Pedidos', to: '/admin/orders' }, { label: `#${order.id}` }]} />
+      <div className="flex flex-wrap items-center gap-4">
+        <h1 className="font-serif text-4xl leading-none font-normal">Pedido #{order.id}</h1>
+        <StatusBadge status={order.status} />
+        <span className="text-sm text-faint">{formatDateTime(order.createdAt)}</span>
+      </div>
+
+      <div className="flex flex-wrap items-start gap-6">
+        <div className="flex min-w-0 flex-[2_1_480px] flex-col gap-6">
+          <Card className="flex flex-col gap-3">
+            <h2 className="font-semibold">Atualizar status</h2>
+            {next.length === 0 ? (
+              <p className="text-sm text-muted">
+                Este pedido está {STATUS_LABEL[order.status].toLowerCase()} e não aceita novas mudanças.
+              </p>
+            ) : (
+              <>
+                <Field
+                  label="Observação para a linha do tempo (opcional)"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  maxLength={255}
+                  hint="Cada mudança envia um e-mail para o cliente."
+                />
+                <div className="flex flex-wrap gap-2">
+                  {next.map((status) => (
+                    <Button
+                      key={status}
+                      variant={status === 'CANCELED' ? 'danger' : 'primary'}
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => changeStatus(status)}
+                    >
+                      {status === 'CANCELED' ? 'Cancelar pedido' : `Marcar como ${STATUS_LABEL[status].toLowerCase()}`}
+                    </Button>
+                  ))}
+                </div>
+              </>
+            )}
+            {message && <Alert type={message.type}>{message.text}</Alert>}
+          </Card>
+
+          <Card>
+            <h2 className="mb-2 font-semibold">Itens</h2>
+            <ul className="divide-y divide-line">
+              {order.items.map((item) => (
+                <li key={item.sku} className="flex items-center gap-4 py-3 text-sm">
+                  <div className="h-16 w-[52px] flex-none overflow-hidden rounded-lg bg-sand-2">
+                    <ProductImage seed={item.sku.length} label={item.productName} src={item.imageUrl} />
+                  </div>
+                  <span className="flex-1">
+                    {item.quantity}x{' '}
+                    {item.productId ? (
+                      <Link to={`/admin/products/${item.productId}`} className="hover:text-terra">
+                        {item.productName}
+                      </Link>
+                    ) : (
+                      item.productName
+                    )}
+                    <span className="block text-xs text-faint">
+                      {variationLabel(item.size, item.color)} · {item.sku}
+                    </span>
+                  </span>
+                  <span className="font-medium">{formatBRL(item.subtotal)}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+
+          <Card>
+            <h2 className="mb-3 font-semibold">Linha do tempo</h2>
+            <ol className="flex flex-col gap-3 border-l border-edge pl-5">
+              {order.timeline.map((event, i) => (
+                <li key={i} className="relative text-sm">
+                  <span className="absolute top-1.5 -left-[25px] h-2 w-2 rounded-full bg-forest" />
+                  <div className="font-medium">{STATUS_LABEL[event.status]}</div>
+                  <div className="text-xs text-faint">{formatDateTime(event.at)}</div>
+                  {event.note && <div className="text-muted">{event.note}</div>}
+                </li>
+              ))}
+            </ol>
+          </Card>
+        </div>
+
+        <div className="flex max-w-[380px] flex-[1_1_300px] flex-col gap-6">
+          <Card className="text-sm leading-relaxed">
+            <h2 className="mb-2 font-semibold">Cliente</h2>
+            <p>{customerName}</p>
+            <a href={`mailto:${customerEmail}`} className="text-forest hover:text-terra">
+              {customerEmail}
+            </a>
+          </Card>
+
+          <Card>
+            <dl className="flex flex-col gap-1.5 text-sm">
+              <div className="flex justify-between text-muted">
+                <dt>Subtotal</dt>
+                <dd>{formatBRL(order.subtotal)}</dd>
+              </div>
+              {order.discount > 0 && (
+                <div className="flex justify-between text-forest">
+                  <dt>Desconto{order.couponCode ? ` (${order.couponCode})` : ''}</dt>
+                  <dd>− {formatBRL(order.discount)}</dd>
+                </div>
+              )}
+              <div className="flex justify-between text-muted">
+                <dt>Frete ({SHIPPING_LABEL[order.shippingMethod]})</dt>
+                <dd>{order.shippingPrice === 0 ? 'Grátis' : formatBRL(order.shippingPrice)}</dd>
+              </div>
+              <div className="flex justify-between border-t border-line pt-3 text-lg font-semibold">
+                <dt>Total</dt>
+                <dd>{formatBRL(order.total)}</dd>
+              </div>
+            </dl>
+          </Card>
+
+          <Card className="text-sm leading-relaxed">
+            <h2 className="mb-2 font-semibold">Entrega</h2>
+            <p>{a.recipient}</p>
+            <p>
+              {a.street}, {a.number}
+              {a.complement ? ` · ${a.complement}` : ''}
+            </p>
+            <p>
+              {a.neighborhood} · {a.city}/{a.state}
+            </p>
+            <p>CEP {formatCep(a.cep)}</p>
+          </Card>
+
+          <Card className="text-sm leading-relaxed">
+            <h2 className="mb-2 font-semibold">Pagamento</h2>
+            <p>
+              {order.payment.cardBrand} •••• {order.payment.cardLast4}
+            </p>
+            <p className="text-xs break-all text-faint">{order.payment.transactionId}</p>
+          </Card>
+        </div>
+      </div>
+    </div>
+  )
+}

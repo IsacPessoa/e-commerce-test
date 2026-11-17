@@ -113,7 +113,12 @@ export default function StoreLayout() {
             </NavLink>
           )}
           {isAdmin && (
-            <span className="rounded-full bg-sand px-2.5 py-0.5 text-xs font-semibold text-ink">Admin</span>
+            <NavLink
+              to="/admin"
+              className="rounded-full bg-sand px-2.5 py-0.5 text-xs font-semibold text-ink transition-colors hover:bg-terra-soft"
+            >
+              Painel admin
+            </NavLink>
           )}
         </nav>
       </header>

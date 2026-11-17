@@ -1,4 +1,10 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
+import type {
+  ButtonHTMLAttributes,
+  InputHTMLAttributes,
+  ReactNode,
+  SelectHTMLAttributes,
+  TextareaHTMLAttributes,
+} from 'react'
 import { Link } from 'react-router-dom'
 import type { OrderStatus } from '../api/types'
 import { STATUS_LABEL } from '../lib/format'
@@ -72,6 +78,13 @@ export function Kicker({ children, className = '' }: { children: ReactNode; clas
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: 'primary' | 'secondary' | 'accent' | 'danger' | 'light'
+  size?: 'md' | 'sm'
+}
+
+// Padding lives here (not in className): two padding utilities on one element are resolved by CSS order, not by string order.
+const BUTTON_SIZES = {
+  md: 'px-6 py-3.5 text-[15px]',
+  sm: 'px-3.5 py-1.5 text-xs',
 }
 
 const BUTTON_STYLES = {
@@ -82,12 +95,12 @@ const BUTTON_STYLES = {
   danger: 'bg-danger text-white',
 }
 
-export function Button({ variant = 'primary', className = '', type = 'button', ...props }: ButtonProps) {
+export function Button({ variant = 'primary', size = 'md', className = '', type = 'button', ...props }: ButtonProps) {
   return (
     <button
       type={type}
       {...props}
-      className={`lift inline-flex cursor-pointer items-center justify-center rounded-[10px] px-6 py-3.5 text-[15px] font-medium disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_STYLES[variant]} ${className}`}
+      className={`lift inline-flex cursor-pointer items-center justify-center rounded-[10px] font-medium disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_SIZES[size]} ${BUTTON_STYLES[variant]} ${className}`}
     />
   )
 }
@@ -103,6 +116,37 @@ export function Field({ label, hint, className = '', ...props }: FieldProps) {
         className="min-w-0 rounded-[10px] border border-edge bg-paper px-3 py-3 text-[15px] text-ink transition-colors outline-none focus:border-ink"
       />
       {hint && <span className="text-xs text-faint">{hint}</span>}
+    </label>
+  )
+}
+
+const CONTROL = 'min-w-0 rounded-[10px] border border-edge bg-paper px-3 py-3 text-[15px] text-ink transition-colors outline-none focus:border-ink'
+
+export function SelectField({
+  label,
+  className = '',
+  children,
+  ...props
+}: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
+  return (
+    <label className={`flex min-w-0 flex-col gap-1.5 text-[13px] text-muted ${className}`}>
+      {label}
+      <select {...props} className={CONTROL}>
+        {children}
+      </select>
+    </label>
+  )
+}
+
+export function TextareaField({
+  label,
+  className = '',
+  ...props
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string }) {
+  return (
+    <label className={`flex min-w-0 flex-col gap-1.5 text-[13px] text-muted ${className}`}>
+      {label}
+      <textarea {...props} className={`${CONTROL} resize-y`} />
     </label>
   )
 }

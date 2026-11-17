@@ -167,3 +167,42 @@ export interface OrderSummary {
   total: number
   itemCount: number
 }
+
+export type StockReason = 'INITIAL' | 'RESTOCK' | 'CORRECTION' | 'LOSS' | 'SALE' | 'CANCELLATION'
+
+export interface StockMovement {
+  id: number
+  variationId: number
+  delta: number
+  balanceAfter: number
+  reason: StockReason
+  note: string | null
+  orderId: number | null
+  actor: string
+  createdAt: string
+}
+
+export interface Page<T> {
+  content: T[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}
+
+export interface AdminOrderSummary {
+  id: number
+  number: string
+  status: OrderStatus
+  createdAt: string
+  total: number
+  itemCount: number
+  customerName: string
+  customerEmail: string
+}
+
+export interface AdminOrderDetail {
+  order: Order
+  customerName: string
+  customerEmail: string
+}

@@ -1,4 +1,4 @@
-import type { OrderStatus, ShippingMethod } from '../api/types'
+import type { StockReason, OrderStatus, ShippingMethod } from '../api/types'
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 
@@ -34,3 +34,21 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
 }
 
 export const FREE_SHIPPING_FROM = 300
+
+/** Mirrors the backend state machine (OrderStatus.canTransitionTo); the backend stays the authority. */
+export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
+  PAID: ['PROCESSING', 'CANCELED'],
+  PROCESSING: ['SHIPPED', 'CANCELED'],
+  SHIPPED: ['DELIVERED'],
+  DELIVERED: [],
+  CANCELED: [],
+}
+
+export const STOCK_REASON_LABEL: Record<StockReason, string> = {
+  INITIAL: 'Estoque inicial',
+  RESTOCK: 'Reposição',
+  CORRECTION: 'Correção',
+  LOSS: 'Perda',
+  SALE: 'Venda',
+  CANCELLATION: 'Cancelamento',
+}

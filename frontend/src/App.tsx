@@ -1,7 +1,13 @@
-import { Link, Route, Routes } from 'react-router-dom'
+import { Link, Navigate, Route, Routes } from 'react-router-dom'
+import RequireAdmin from './components/RequireAdmin'
 import RequireAuth from './components/RequireAuth'
 import StoreLayout from './components/StoreLayout'
 import { Container, EmptyState } from './components/ui'
+import AdminLayout from './pages/admin/AdminLayout'
+import AdminOrderPage from './pages/admin/AdminOrderPage'
+import AdminOrdersPage from './pages/admin/AdminOrdersPage'
+import AdminProductPage from './pages/admin/AdminProductPage'
+import AdminProductsPage from './pages/admin/AdminProductsPage'
 import AuthPage from './pages/AuthPage'
 import CartPage from './pages/CartPage'
 import CategoryPage from './pages/CategoryPage'
@@ -48,6 +54,17 @@ export default function App() {
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/orders/:id" element={<OrderDetailPage />} />
           <Route path="/orders/:id/confirmed" element={<OrderConfirmedPage />} />
+        </Route>
+
+        <Route path="/admin" element={<RequireAdmin />}>
+          <Route element={<AdminLayout />}>
+            <Route index element={<Navigate to="products" replace />} />
+            <Route path="products" element={<AdminProductsPage />} />
+            <Route path="products/new" element={<AdminProductPage />} />
+            <Route path="products/:id" element={<AdminProductPage />} />
+            <Route path="orders" element={<AdminOrdersPage />} />
+            <Route path="orders/:id" element={<AdminOrderPage />} />
+          </Route>
         </Route>
 
         <Route path="*" element={<NotFound />} />

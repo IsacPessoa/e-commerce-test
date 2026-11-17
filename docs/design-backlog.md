@@ -34,9 +34,13 @@ Legenda de esforço: **P** (pequeno, até meio dia), **M** (médio, 1 a 2 dias),
 - **Falta**: modelo de preço promocional (por exemplo `compare_at_price` na variação, ou tabela `promotions` com início/fim e escopo produto/categoria), cálculo do desconto percentual, endpoint de ofertas, data de término da semana. O pedido precisa **congelar** o preço original e o promocional. Definir a regra de **cumulatividade com cupom**.
 - **Depende de**: nada (o item 1 já foi feito). É o "resto do Marco 5".
 
-### 3. Telas de administração (esforço G)
-- **Design**: não mostra (é só a loja), mas é o que dá vida aos itens 1, 2, 12 e 13.
-- **Falta**: `/admin` com produtos e variações, estoque e histórico, upload de fotos, **lista de todos os pedidos** com filtro por status (hoje o admin só enxerga os próprios pedidos), e depois promoções e categorias. As APIs de catálogo e estoque já existem (passos 1 e 2).
+### 3. Telas de administração ✅ feito (restam promoções, categorias e cupons)
+- **Feito (passo 4 do admin)**: `/admin` (só para ADMIN; o backend continua sendo a barreira real) com:
+  - **Produtos**: lista com foto, faixa de preço, estoque total, nº de fotos, ativar/desativar e filtro; criar produto com variações e estoque inicial; editar dados; editar variação (SKU, cor, tamanho, preço), ativar/desativar, adicionar variação.
+  - **Estoque**: painel por variação com reposição, perda e correção (sempre como movimentação no ledger) e o histórico com autor, observação e link para o pedido.
+  - **Fotos**: envio (várias de uma vez, texto alternativo opcional), reordenar (a primeira é a principal) e remover.
+  - **Pedidos**: lista de **todos** os pedidos com filtro por status e paginação (`GET /api/admin/orders`), detalhe com cliente, itens, entrega, pagamento e linha do tempo (`GET /api/admin/orders/{id}`), e mudança de status com observação (só mostra as transições válidas). Substitui o painel antigo dentro do pedido.
+- **Falta**: CRUD de **cupons**, **promoções** (item 2), **categorias** como entidade (item 12), **código de rastreio** na ação de enviar (item 9), busca e ordenação no servidor na lista de produtos (hoje filtra no navegador), paginação da lista de produtos, e papéis além de ADMIN/CUSTOMER.
 
 ## Prioridade média
 

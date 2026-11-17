@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, errorMessage } from '../api/client'
-import type { Order, OrderStatus } from '../api/types'
-import { useAuth } from '../auth/useAuth'
+import type { Order } from '../api/types'
 import ProductImage from '../components/ProductImage'
 import { Alert, Breadcrumb, Button, Card, Container, Loading, StatusBadge } from '../components/ui'
 import { useFetch } from '../hooks/useFetch'
@@ -16,57 +15,8 @@ import {
   variationLabel,
 } from '../lib/format'
 
-const ADMIN_ACTIONS: OrderStatus[] = ['PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELED']
-
-function AdminPanel({ orderId, onChanged }: { orderId: number; onChanged: () => void }) {
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  async function changeStatus(status: OrderStatus) {
-    setBusy(true)
-    setMessage(null)
-    try {
-      await api(`/api/admin/orders/${orderId}/status`, {
-        body: { status, note: `Alterado para "${STATUS_LABEL[status]}" por um administrador` },
-      })
-      setMessage({ type: 'success', text: `Status alterado para ${STATUS_LABEL[status]}` })
-      onChanged()
-    } catch (e) {
-      setMessage({ type: 'error', text: errorMessage(e) })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <Card className="border-dashed border-terra bg-terra-soft">
-      <h2 className="mb-1 font-semibold">Administração: atualizar status</h2>
-      <p className="mb-3 text-xs text-muted">Cada mudança envia um e-mail para o cliente.</p>
-      <div className="flex flex-wrap gap-2">
-        {ADMIN_ACTIONS.map((status) => (
-          <Button
-            key={status}
-            variant={status === 'CANCELED' ? 'danger' : 'secondary'}
-            className="px-4 py-2 text-sm"
-            disabled={busy}
-            onClick={() => changeStatus(status)}
-          >
-            {STATUS_LABEL[status]}
-          </Button>
-        ))}
-      </div>
-      {message && (
-        <div className="mt-3">
-          <Alert type={message.type}>{message.text}</Alert>
-        </div>
-      )}
-    </Card>
-  )
-}
-
 export default function OrderDetailPage() {
   const { id } = useParams()
-  const { isAdmin } = useAuth()
   const { data: order, error, loading, reload } = useFetch<Order>(`/api/orders/${id}`)
   const [cancelError, setCancelError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -146,7 +96,6 @@ export default function OrderDetailPage() {
             </ol>
           </Card>
 
-          {isAdmin && <AdminPanel orderId={order.id} onChanged={reload} />}
         </div>
 
         <div className="flex max-w-[380px] flex-[1_1_300px] flex-col gap-6">

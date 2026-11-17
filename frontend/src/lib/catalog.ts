@@ -97,6 +97,10 @@ export function priceRange(product: Product) {
 export const coverOf = (products: Product[]): string | null =>
   products.find((p) => p.images.length > 0)?.images[0].url ?? null
 
+/** Units available across the variations that are on sale. */
+export const totalStock = (product: Product) =>
+  product.variations.filter((v) => v.active).reduce((sum, v) => sum + v.stockQuantity, 0)
+
 export const isSoldOut = (product: Product) => activeVariations(product).every((v) => v.stockQuantity <= 0)
 
 export type GuideKey = 'top' | 'bottom' | 'shoes' | 'hat'
