@@ -51,8 +51,12 @@ export default function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
 
+        {/* Anyone can buy: a visitor checks out with a guest cart and follows the order by its signed link. */}
+        <Route path="/checkout" element={<CheckoutPage />} />
+        <Route path="/pedido/:token" element={<OrderDetailPage guest />} />
+        <Route path="/pedido/:token/confirmado" element={<OrderConfirmedPage guest />} />
+
         <Route element={<RequireAuth />}>
-          <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/orders/:id" element={<OrderDetailPage />} />
           <Route path="/orders/:id/confirmed" element={<OrderConfirmedPage />} />

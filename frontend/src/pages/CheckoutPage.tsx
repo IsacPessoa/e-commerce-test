@@ -1,7 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, errorMessage } from '../api/client'
-import type { Address, CepInfo, CheckoutSummary, Order, ShippingMethod, ShippingQuote } from '../api/types'
+import type {
+  Address,
+  CepInfo,
+  CheckoutSummary,
+  Order,
+  ShippingEstimate,
+  ShippingMethod,
+  ShippingQuote,
+} from '../api/types'
 import { useAuth } from '../auth/useAuth'
 import { useCart } from '../cart/useCart'
 import ProductImage from '../components/ProductImage'
@@ -20,6 +28,7 @@ const EMPTY_ADDRESS = {
   state: '',
 }
 
+type AddressInput = typeof EMPTY_ADDRESS
 type CepStatus = 'idle' | 'loading' | 'ok' | 'error'
 
 function SectionTitle({ children }: { children: string }) {
@@ -28,16 +37,23 @@ function SectionTitle({ children }: { children: string }) {
 
 function NewAddressForm({
   defaultRecipient,
+  persist = true,
+  initial,
+  submitLabel,
   onSaved,
   onCancel,
 }: {
   defaultRecipient: string
-  onSaved: (address: Address) => void
+  /** true: saves the address in the account. false (visitor): nothing is saved, the values are handed back. */
+  persist?: boolean
+  initial?: AddressInput
+  submitLabel?: string
+  onSaved: (values: AddressInput, saved?: Address) => void
   onCancel?: () => void
 }) {
-  const [form, setForm] = useState({ ...EMPTY_ADDRESS, recipient: defaultRecipient })
-  const [cepStatus, setCepStatus] = useState<CepStatus>('idle')
-  const [lookedUp, setLookedUp] = useState('')
+  const [form, setForm] = useState<AddressInput>(initial ?? { ...EMPTY_ADDRESS, recipient: defaultRecipient })
+  const [cepStatus, setCepStatus] = useState<CepStatus>(initial ? 'ok' : 'idle')
+  const [lookedUp, setLookedUp] = useState(initial ? initial.cep.replace(/\D/g, '') : '')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -74,11 +90,17 @@ function NewAddressForm({
     event.preventDefault()
     setBusy(true)
     setError(null)
+    // Left empty, the recipient is the buyer themselves.
+    const values = { ...form, recipient: form.recipient.trim() || defaultRecipient.trim() }
     try {
+      if (!persist) {
+        onSaved(values)
+        return
+      }
       const saved = await api<Address>('/api/addresses', {
-        body: { ...form, label: null, complement: form.complement || null },
+        body: { ...values, label: null, complement: values.complement || null },
       })
-      onSaved(saved)
+      onSaved(values, saved)
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -90,7 +112,14 @@ function NewAddressForm({
     <form onSubmit={onSubmit} className="flex flex-col gap-3">
       {error && <Alert type="error">{error}</Alert>}
       <div className="grid grid-cols-6 gap-3">
-        <Field label="Nome de quem recebe" value={form.recipient} onChange={set('recipient')} required className="col-span-6" />
+        <Field
+          label="Nome de quem recebe"
+          value={form.recipient}
+          onChange={set('recipient')}
+          placeholder={defaultRecipient}
+          required={!defaultRecipient.trim()}
+          className="col-span-6"
+        />
         <Field
           label="CEP"
           value={form.cep}
@@ -132,7 +161,7 @@ function NewAddressForm({
       </div>
       <div className="flex gap-2.5">
         <Button type="submit" disabled={busy}>
-          {busy ? 'Salvando...' : 'Salvar endereço'}
+          {busy ? 'Salvando...' : (submitLabel ?? 'Salvar endereço')}
         </Button>
         {onCancel && (
           <Button variant="secondary" onClick={onCancel}>
@@ -199,30 +228,66 @@ function PaymentForm({
 
 export default function CheckoutPage() {
   const navigate = useNavigate()
-  const { name, email } = useAuth()
+  const { token, name, email } = useAuth()
+  const isGuest = !token
   const { cart, loading: cartLoading } = useCart()
-  const addresses = useFetch<Address[]>('/api/addresses')
+  const addresses = useFetch<Address[]>(isGuest ? null : '/api/addresses')
 
   const [chosenAddressId, setChosenAddressId] = useState<number | null>(null)
   const [chosenMethod, setChosenMethod] = useState<ShippingMethod | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [orderError, setOrderError] = useState<string | null>(null)
 
-  const addressId = chosenAddressId ?? addresses.data?.[0]?.id ?? null
+  // Visitor: contact and address are typed here and sent with the order; nothing is saved before paying.
+  const [contact, setContact] = useState({ name: '', email: '' })
+  const [guestAddress, setGuestAddress] = useState<AddressInput | null>(null)
+  const [editingAddress, setEditingAddress] = useState(false)
 
-  const quote = useFetch<ShippingQuote>(addressId ? `/api/shipping/options?addressId=${addressId}` : null)
-  const options = quote.data?.options
+  const addressId = chosenAddressId ?? addresses.data?.[0]?.id ?? null
+  const guestState = guestAddress?.state.toUpperCase() ?? null
+  const hasDestination = isGuest ? !!guestState : !!addressId
+
+  // Shipping depends only on the state (UF) and the order value, for both kinds of customer.
+  const quote = useFetch<ShippingQuote>(!isGuest && addressId ? `/api/shipping/options?addressId=${addressId}` : null)
+  const guestQuote = useFetch<ShippingEstimate>(
+    isGuest && guestState && cart ? `/api/shipping/by-state?state=${guestState}&orderValue=${cart.total}` : null,
+  )
+  const shippingQuote = isGuest ? guestQuote : quote
+  const options = shippingQuote.data?.options
   const method = options?.some((o) => o.method === chosenMethod) ? chosenMethod : (options?.[0]?.method ?? null)
 
-  const summary = useFetch<CheckoutSummary>(
-    addressId && method ? `/api/checkout/summary?addressId=${addressId}&shippingMethod=${method}` : null,
-  )
+  const summaryPath = !method
+    ? null
+    : isGuest
+      ? guestState
+        ? `/api/checkout/summary?state=${guestState}&shippingMethod=${method}`
+        : null
+      : addressId
+        ? `/api/checkout/summary?addressId=${addressId}&shippingMethod=${method}`
+        : null
+  const summary = useFetch<CheckoutSummary>(summaryPath)
+
+  const contactOk = !isGuest || (contact.name.trim().length > 1 && /^\S+@\S+\.\S+$/.test(contact.email.trim()))
 
   async function placeOrder(payment: { cardHolder: string; cardNumber: string; expiry: string; cvv: string }) {
     setOrderError(null)
+    if (!contactOk) {
+      setOrderError('Informe seu nome e um e-mail válido para receber o pedido.')
+      return
+    }
     try {
-      const order = await api<Order>('/api/orders', { body: { addressId, shippingMethod: method, payment } })
-      navigate(`/orders/${order.id}/confirmed`)
+      const body =
+        isGuest && guestAddress
+          ? {
+              address: { ...guestAddress, label: null, complement: guestAddress.complement || null },
+              guest: { name: contact.name.trim(), email: contact.email.trim() },
+              shippingMethod: method,
+              payment,
+            }
+          : { addressId, shippingMethod: method, payment }
+      const order = await api<Order>('/api/orders', { body })
+      // A visitor has no "my orders": the signed link is how they get back to this order.
+      navigate(order.accessToken ? `/pedido/${order.accessToken}/confirmado` : `/orders/${order.id}/confirmed`)
     } catch (e) {
       setOrderError(errorMessage(e))
       summary.reload()
@@ -245,7 +310,8 @@ export default function CheckoutPage() {
   }
 
   const hasAddresses = (addresses.data?.length ?? 0) > 0
-  const canPay = !!summary.data && !summary.loading && !summary.error
+  const canPay = !!summary.data && !summary.loading && !summary.error && contactOk && hasDestination
+  const step = isGuest ? 1 : 0 // a visitor has one extra section (their details), so the numbers shift
 
   return (
     <Container width={1120} className="pt-9">
@@ -269,15 +335,88 @@ export default function CheckoutPage() {
 
       <div className="flex flex-wrap items-start gap-10">
         <div className="flex flex-[1_1_520px] flex-col gap-8">
-          <div className="flex items-center gap-3 rounded-xl bg-mint px-[18px] py-3.5 text-sm text-forest">
-            <span className="grid h-7 w-7 flex-none place-items-center rounded-full bg-forest text-xs font-semibold text-cream">
-              {(name ?? '·').charAt(0).toUpperCase()}
-            </span>
-            <span>
-              Comprando como <strong>{name ?? '...'}</strong> · {email}
-            </span>
-          </div>
+          {isGuest ? (
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl bg-sand px-[18px] py-3.5 text-sm">
+              <span>
+                Você está comprando <strong>sem cadastro</strong>. Sem senha, só os dados da entrega.
+              </span>
+              <Link to="/login?next=/checkout" className="font-medium text-forest underline">
+                Já tem conta? Entrar
+              </Link>
+            </div>
+          ) : (
+            <div className="flex items-center gap-3 rounded-xl bg-mint px-[18px] py-3.5 text-sm text-forest">
+              <span className="grid h-7 w-7 flex-none place-items-center rounded-full bg-forest text-xs font-semibold text-cream">
+                {(name ?? '·').charAt(0).toUpperCase()}
+              </span>
+              <span>
+                Comprando como <strong>{name ?? '...'}</strong> · {email}
+              </span>
+            </div>
+          )}
 
+          {isGuest && (
+            <section className="flex flex-col gap-3.5">
+              <SectionTitle>1. Seus dados</SectionTitle>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field
+                  label="Nome completo"
+                  value={contact.name}
+                  onChange={(e) => setContact((c) => ({ ...c, name: e.target.value }))}
+                  autoComplete="name"
+                  maxLength={255}
+                  required
+                />
+                <Field
+                  label="E-mail"
+                  type="email"
+                  value={contact.email}
+                  onChange={(e) => setContact((c) => ({ ...c, email: e.target.value }))}
+                  autoComplete="email"
+                  maxLength={255}
+                  hint="Enviamos aqui a confirmação e o link para acompanhar o pedido."
+                  required
+                />
+              </div>
+            </section>
+          )}
+
+          {isGuest ? (
+          <section className="flex flex-col gap-3.5">
+              <SectionTitle>2. Endereço de entrega</SectionTitle>
+              {guestAddress && !editingAddress ? (
+                <div className="flex items-start gap-3.5 rounded-xl border-[1.5px] border-terra bg-terra-soft px-4 py-3.5 text-sm">
+                  <span className="flex-1 leading-relaxed">
+                    <strong className="font-medium">{guestAddress.recipient}</strong>
+                    <br />
+                    {guestAddress.street}, {guestAddress.number}
+                    {guestAddress.complement ? ` · ${guestAddress.complement}` : ''} · {guestAddress.neighborhood}
+                    <br />
+                    {guestAddress.city}/{guestAddress.state.toUpperCase()} · CEP {guestAddress.cep}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setEditingAddress(true)}
+                    className="cursor-pointer text-[13px] font-medium text-forest underline"
+                  >
+                    Alterar
+                  </button>
+                </div>
+              ) : (
+                <NewAddressForm
+                  persist={false}
+                  initial={guestAddress ?? undefined}
+                  defaultRecipient={contact.name}
+                  submitLabel="Usar este endereço"
+                  onCancel={guestAddress ? () => setEditingAddress(false) : undefined}
+                  onSaved={(values) => {
+                    setGuestAddress(values)
+                    setEditingAddress(false)
+                  }}
+                />
+              )}
+            </section>
+          ) : (
           <section className="flex flex-col gap-3.5">
             <SectionTitle>1. Endereço de entrega</SectionTitle>
             {addresses.error && <Alert type="error">{addresses.error}</Alert>}
@@ -314,9 +453,9 @@ export default function CheckoutPage() {
                 key={addresses.data?.length ?? 0}
                 defaultRecipient={name ?? ''}
                 onCancel={hasAddresses ? () => setShowForm(false) : undefined}
-                onSaved={(address) => {
+                onSaved={(_values, saved) => {
                   setShowForm(false)
-                  setChosenAddressId(address.id)
+                  if (saved) setChosenAddressId(saved.id)
                   addresses.reload()
                 }}
               />
@@ -326,16 +465,17 @@ export default function CheckoutPage() {
               </Button>
             )}
           </section>
+          )}
 
           <section className="flex flex-col gap-3.5">
-            <SectionTitle>2. Envio</SectionTitle>
-            {!addressId && (
+            <SectionTitle>{`${2 + step}. Envio`}</SectionTitle>
+            {!hasDestination && (
               <div className="rounded-xl border border-dashed border-edge p-5 text-center text-sm text-faint">
                 Informe seu endereço para ver as opções e prazos de entrega.
               </div>
             )}
-            {quote.loading && <Loading text="Calculando frete…" />}
-            {quote.error && <Alert type="error">{quote.error}</Alert>}
+            {shippingQuote.loading && <Loading text="Calculando frete…" />}
+            {shippingQuote.error && <Alert type="error">{shippingQuote.error}</Alert>}
             {options?.map((option) => (
               <label
                 key={option.method}
@@ -360,7 +500,7 @@ export default function CheckoutPage() {
           </section>
 
           <section className="flex flex-col gap-3.5">
-            <SectionTitle>3. Forma de pagamento</SectionTitle>
+            <SectionTitle>{`${3 + step}. Forma de pagamento`}</SectionTitle>
             <div className="rounded-xl border-[1.5px] border-terra bg-terra-soft px-3.5 py-3.5 text-center text-sm font-medium">
               Cartão
             </div>

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { useAuth } from '../auth/useAuth'
+import { Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../cart/useCart'
 import { formatBRL, variationLabel } from '../lib/format'
 import FreeShippingBar from './FreeShippingBar'
@@ -9,10 +8,8 @@ import QuantityPill from './QuantityPill'
 import { Alert, Button } from './ui'
 
 export default function CartDrawer() {
-  const { token } = useAuth()
   const { cart, count, drawerOpen, closeDrawer, justAdded, updateQuantity, removeItem, busy } = useCart()
   const navigate = useNavigate()
-  const location = useLocation()
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -53,12 +50,7 @@ export default function CartDrawer() {
           </button>
         </div>
 
-        {!token ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 text-center text-muted">
-            <p>Entre na sua conta para ver e montar a sua sacola.</p>
-            <Button onClick={() => go(`/login?next=${encodeURIComponent(location.pathname)}`)}>Entrar</Button>
-          </div>
-        ) : (
+        {/* The bag works without an account: visitors have a guest cart (see lib/guestCart). */}
           <>
             {justAdded && (
               <div className="animate-fade-up mx-6 mt-4 rounded-[10px] bg-mint px-3.5 py-2.5 text-[13px] font-medium text-forest">
@@ -138,7 +130,6 @@ export default function CartDrawer() {
               </Link>
             </div>
           </>
-        )}
       </aside>
     </>
   )

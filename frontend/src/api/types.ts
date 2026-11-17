@@ -102,7 +102,6 @@ export interface Me {
 
 export interface CheckoutSummary {
   items: CartItem[]
-  address: Address
   couponCode: string | null
   subtotal: number
   discount: number
@@ -134,6 +133,8 @@ export interface OrderEvent {
 
 export interface Order {
   id: number
+  /** Only present in the response that places a visitor's order: the secret of its tracking link. */
+  accessToken?: string | null
   number: string
   status: OrderStatus
   createdAt: string
@@ -199,12 +200,14 @@ export interface AdminOrderSummary {
   itemCount: number
   customerName: string
   customerEmail: string
+  guest: boolean
 }
 
 export interface AdminOrderDetail {
   order: Order
   customerName: string
   customerEmail: string
+  guest: boolean
 }
 
 export type DiscountType = 'PERCENTAGE' | 'FIXED'

@@ -15,9 +15,11 @@ import {
   variationLabel,
 } from '../lib/format'
 
-export default function OrderDetailPage() {
-  const { id } = useParams()
-  const { data: order, error, loading, reload } = useFetch<Order>(`/api/orders/${id}`)
+/** `guest`: opened through the signed link a visitor gets by e-mail (no account, no login). */
+export default function OrderDetailPage({ guest = false }: { guest?: boolean }) {
+  const { id, token } = useParams()
+  const base = guest ? `/api/orders/guest/${token}` : `/api/orders/${id}`
+  const { data: order, error, loading, reload } = useFetch<Order>(base)
   const [cancelError, setCancelError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -26,7 +28,7 @@ export default function OrderDetailPage() {
     setBusy(true)
     setCancelError(null)
     try {
-      await api(`/api/orders/${id}/cancel`, { method: 'POST' })
+      await api(`${base}/cancel`, { method: 'POST' })
       reload()
     } catch (e) {
       setCancelError(errorMessage(e))
@@ -40,8 +42,8 @@ export default function OrderDetailPage() {
     return (
       <Container width={1120}>
         <Alert type="error">{error}</Alert>
-        <Link to="/orders" className="mt-4 block text-sm text-forest hover:text-terra">
-          ← Voltar para meus pedidos
+        <Link to={guest ? '/' : '/orders'} className="mt-4 block text-sm text-forest hover:text-terra">
+          {guest ? '← Voltar para a loja' : '← Voltar para meus pedidos'}
         </Link>
       </Container>
     )
@@ -53,7 +55,12 @@ export default function OrderDetailPage() {
 
   return (
     <Container width={1120} className="pt-9">
-      <Breadcrumb items={[{ label: 'Meus pedidos', to: '/orders' }, { label: `Pedido #${order.id}` }]} />
+      <Breadcrumb
+        items={[
+          guest ? { label: 'Início', to: '/' } : { label: 'Meus pedidos', to: '/orders' },
+          { label: `Pedido #${order.id}` },
+        ]}
+      />
       <div className="mb-1 flex items-end justify-between gap-4">
         <h1 className="font-serif text-[clamp(38px,5vw,52px)] leading-none font-normal">Pedido #{order.id}</h1>
         <StatusBadge status={order.status} />

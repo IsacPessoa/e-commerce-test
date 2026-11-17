@@ -57,10 +57,19 @@ Legenda de esforço: **P** (pequeno, até meio dia), **M** (médio, 1 a 2 dias),
 - **Design**: "10x de R$ X sem juros" nos cards, no produto e no carrinho, e seletor de parcelas no cartão.
 - **Falta**: campo `installments` no pedido e no `PaymentRequest`, regra (até quantas vezes, valor mínimo da parcela, com ou sem juros), e exibição só onde fizer sentido.
 
-### 7. Checkout sem login e carrinho de visitante (esforço M a G)
-- **Design**: o visitante monta a sacola e paga sem conta ("Já tem conta? Entre para preencher mais rápido").
-- **Hoje**: sacola e pedido exigem login. Ao adicionar sem entrar, guardamos o item e retomamos depois do login.
-- **Falta**: carrinho local para visitante com **merge** ao entrar, ou pedido de visitante (nome, e-mail, endereço, sem usuário), e como o visitante acompanha o pedido (link por e-mail).
+### 7. Checkout sem login e carrinho de visitante ✅ feito (restam detalhes)
+- **Feito**: o visitante monta a sacola e paga **sem conta**.
+  - **Carrinho de visitante** no servidor (mesma tabela `carts`, sem usuário), identificado por um token aleatório de 32 bytes que o navegador guarda (`atelie.cart-token`) e envia em `X-Cart-Token`. O banco guarda só o **hash** (SHA-256). Preço, estoque e cupom continuam validados pelo servidor. Ao **entrar na conta**, o carrinho do visitante é **mesclado** ao da conta (quantidades limitadas ao estoque, produtos fora de venda são ignorados, cupom vem junto) e depois apagado.
+  - **Pedido de visitante** (`orders.user_id` nulo, com nome e e-mail). Checkout em uma tela: seus dados, endereço digitado (não é salvo), frete por UF, cartão. Cada e-mail do pedido leva o **link de acompanhamento** `/pedido/<id>.<assinatura>`, assinado com HMAC (nada guardado no banco); por ele o visitante vê o pedido e pode cancelar. A confirmação mostra o link para copiar.
+  - O admin vê o pedido com a marca "Visitante" (e a movimentação de estoque aparece como "visitante").
+  - Limpeza diária dos carrinhos de visitante parados há mais de 30 dias (`app.guest.cart-retention-days`).
+- **Falta**:
+  - **Associar** pedidos de visitante a uma conta criada depois (hoje ficam separados, mesmo com o mesmo e-mail).
+  - **Limite de requisições** (rate limit): qualquer pessoa pode criar carrinhos e disparar e-mails de pedido para um endereço qualquer. Em produção precisa de limite por IP e, de preferência, confirmação do e-mail.
+  - Consultar um pedido de visitante por **e-mail + número** (para quem perdeu o e-mail).
+  - Trocar o segredo dos links (`app.guest.order-link-secret`) invalida todos os links já enviados; não há rotação.
+  - **Reserva de estoque**: a sacola não reserva nada, o estoque só é reservado ao pagar (igual a clientes com conta). Dois compradores podem ter o último item na sacola; quem pagar primeiro leva e o outro recebe a mensagem de estoque insuficiente.
+  - CPF e celular (item 8).
 
 ### 8. Dados de identificação: CPF e celular (esforço P a M)
 - **Design**: campos CPF e celular na etapa "Identificação".

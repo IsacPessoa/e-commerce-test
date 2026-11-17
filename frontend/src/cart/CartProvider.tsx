@@ -1,19 +1,25 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { api, errorMessage } from '../api/client'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ApiError, api, errorMessage } from '../api/client'
 import type { Cart } from '../api/types'
 import { useAuth } from '../auth/useAuth'
 import { useFetch } from '../hooks/useFetch'
+import { guestCart } from '../lib/guestCart'
 import { CartContext, type ActionResult } from './cart-context'
-
-const PENDING_KEY = 'atelie.pending-add'
 
 export default function CartProvider({ children }: { children: ReactNode }) {
   const { token } = useAuth()
-  const navigate = useNavigate()
-  const location = useLocation()
 
-  const { data, loading, reload } = useFetch<Cart>(token ? '/api/cart' : null)
+  // Just logged in with a guest cart in this browser: it is merged into the account's cart first, and the
+  // cart is only read afterwards (reading and merging at once would race to create the account's cart).
+  const [mergedFor, setMergedFor] = useState<string | null>(null)
+  const mergeStartedFor = useRef<string | null>(null)
+  const merging = !!token && !!guestCart.get() && mergedFor !== token
+
+  // The cart exists for visitors too. The server ignores `s`; it only keeps one session's cart from being
+  // shown as stale data for another (login, logout, switching accounts).
+  const { data, loading, reload } = useFetch<Cart>(
+    merging ? null : `/api/cart?s=${token ? token.slice(-12) : 'guest'}`,
+  )
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [justAdded, setJustAdded] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -24,19 +30,19 @@ export default function CartProvider({ children }: { children: ReactNode }) {
   }, [reload])
 
   useEffect(() => {
-    if (!token) return
-    const raw = sessionStorage.getItem(PENDING_KEY)
-    if (!raw) return
-    sessionStorage.removeItem(PENDING_KEY)
+    if (!merging || !token) return
+    // React dev mode runs effects twice; one merge per login is enough.
+    if (mergeStartedFor.current === token) return
+    mergeStartedFor.current = token
 
-    const { productVariationId, quantity } = JSON.parse(raw) as { productVariationId: number; quantity: number }
-    api('/api/cart/items', { body: { productVariationId, quantity } })
-      .then(() => {
-        setJustAdded(true)
-        setDrawerOpen(true)
+    api('/api/cart/merge', { method: 'POST' })
+      .then(() => guestCart.clear())
+      .catch((error) => {
+        // A client error will not fix itself on retry; a network/server error will, so keep the cart for then.
+        if (error instanceof ApiError && error.status < 500) guestCart.clear()
       })
-      .catch(() => undefined)
-  }, [token])
+      .finally(() => setMergedFor(token))
+  }, [merging, token])
 
   const run = useCallback(async (action: () => Promise<unknown>): Promise<ActionResult> => {
     setBusy(true)
@@ -54,11 +60,7 @@ export default function CartProvider({ children }: { children: ReactNode }) {
     (id: number, quantity: number, options?: { openDrawer?: boolean }) => Promise<ActionResult>
   >(
     async (productVariationId, quantity, options) => {
-      if (!token) {
-        sessionStorage.setItem(PENDING_KEY, JSON.stringify({ productVariationId, quantity }))
-        navigate(`/login?next=${encodeURIComponent(location.pathname)}`)
-        return { ok: false, needsLogin: true }
-      }
+      if (!token) guestCart.ensure()
 
       const result = await run(() => api('/api/cart/items', { body: { productVariationId, quantity } }))
       if (result.ok && options?.openDrawer !== false) {
@@ -67,14 +69,14 @@ export default function CartProvider({ children }: { children: ReactNode }) {
       }
       return result
     },
-    [token, navigate, location.pathname, run],
+    [token, run],
   )
 
   const value = useMemo(
     () => ({
-      cart: token ? (data ?? null) : null,
-      count: token ? (data?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0) : 0,
-      loading: !!token && loading && !data,
+      cart: data ?? null,
+      count: data?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0,
+      loading: (loading || merging) && !data,
       busy,
       drawerOpen,
       justAdded,
@@ -91,7 +93,7 @@ export default function CartProvider({ children }: { children: ReactNode }) {
       removeCoupon: () => run(() => api('/api/cart/coupon', { method: 'DELETE' })),
       reload,
     }),
-    [token, data, loading, busy, drawerOpen, justAdded, addItem, run, reload],
+    [data, loading, merging, busy, drawerOpen, justAdded, addItem, run, reload],
   )
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>

@@ -1,3 +1,5 @@
+import { guestCart } from '../lib/guestCart'
+
 const TOKEN_KEY = 'ecommerce.token'
 
 export const tokenStore = {
@@ -36,11 +38,17 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   const isForm = options.body instanceof FormData // file upload: the browser sets the multipart boundary itself
   const method = options.method ?? (hasBody ? 'POST' : 'GET')
 
+  // A visitor's cart is identified by a secret kept in this browser. Only the cart/checkout/order calls need it.
+  const cartToken = guestCart.get()
+  const usesCart =
+    path.startsWith('/api/cart') || path.startsWith('/api/checkout') || (path === '/api/orders' && method === 'POST')
+
   const response = await fetch(path, {
     method,
     headers: {
       ...(hasBody && !isForm ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(cartToken && usesCart ? { 'X-Cart-Token': cartToken } : {}),
       ...options.headers,
     },
     body: !hasBody ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),

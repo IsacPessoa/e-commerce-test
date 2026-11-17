@@ -1,12 +1,26 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import type { Order } from '../api/types'
 import { Alert, Container, Loading } from '../components/ui'
 import { useFetch } from '../hooks/useFetch'
 import { formatBRL, formatCep, formatDays, SHIPPING_LABEL } from '../lib/format'
 
-export default function OrderConfirmedPage() {
-  const { id } = useParams()
-  const { data: order, error, loading } = useFetch<Order>(`/api/orders/${id}`)
+/** `guest`: a visitor's order, read through its signed link (/pedido/:token/confirmado). */
+export default function OrderConfirmedPage({ guest = false }: { guest?: boolean }) {
+  const { id, token } = useParams()
+  const { data: order, error, loading } = useFetch<Order>(guest ? `/api/orders/guest/${token}` : `/api/orders/${id}`)
+  const [copied, setCopied] = useState(false)
+  const trackingPath = guest ? `/pedido/${token}` : `/orders/${id}`
+  const trackingUrl = `${window.location.origin}${trackingPath}`
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(trackingUrl)
+      setCopied(true)
+    } catch {
+      // Clipboard can be blocked; the link is on screen to be selected by hand.
+    }
+  }
 
   if (loading && !order) return <Loading />
   if (error && !order) {
@@ -26,7 +40,8 @@ export default function OrderConfirmedPage() {
       <h1 className="mt-2 font-serif text-[clamp(38px,5vw,52px)] leading-none font-normal">Pedido confirmado</h1>
       <p className="leading-relaxed text-muted">
         Obrigado pela compra! Pedido <strong className="text-ink">#{order.id}</strong> no valor de{' '}
-        <strong className="text-ink">{formatBRL(order.total)}</strong>. Enviamos os detalhes para o seu e-mail.
+        <strong className="text-ink">{formatBRL(order.total)}</strong>.{' '}
+        {guest ? 'Enviamos os detalhes e o link de acompanhamento para o e-mail informado.' : 'Enviamos os detalhes para o seu e-mail.'}
       </p>
       <div className="w-full rounded-[14px] border border-line bg-paper px-5 py-4 text-left text-sm leading-relaxed text-muted">
         <strong className="text-ink">Entrega</strong>
@@ -36,8 +51,25 @@ export default function OrderConfirmedPage() {
         <br />
         {SHIPPING_LABEL[order.shippingMethod]} · em até {formatDays(order.shippingDays)} após o envio
       </div>
+      {guest && (
+        <div className="w-full rounded-[14px] border border-dashed border-terra bg-terra-soft px-5 py-4 text-left text-sm leading-relaxed">
+          <strong>Guarde o link do seu pedido</strong>
+          <p className="text-muted">
+            Como você comprou sem conta, é por ele que acompanha o pedido ou o cancela. Ele também está no e-mail.
+          </p>
+          <div className="mt-2 flex items-center gap-2">
+            <code className="min-w-0 flex-1 truncate rounded-lg bg-paper px-3 py-2 text-xs">{trackingUrl}</code>
+            <button
+              onClick={copyLink}
+              className="lift cursor-pointer rounded-lg border border-ink px-3 py-2 text-xs font-medium whitespace-nowrap"
+            >
+              {copied ? 'Copiado ✓' : 'Copiar'}
+            </button>
+          </div>
+        </div>
+      )}
       <div className="mt-3 flex flex-wrap justify-center gap-3">
-        <Link to={`/orders/${order.id}`} className="lift rounded-[10px] bg-ink px-6 py-[13px] text-cream">
+        <Link to={trackingPath} className="lift rounded-[10px] bg-ink px-6 py-[13px] text-cream">
           Acompanhar pedido
         </Link>
         <Link to="/" className="lift rounded-[10px] border border-ink px-6 py-[13px]">

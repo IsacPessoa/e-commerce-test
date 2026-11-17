@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useAuth } from '../auth/useAuth'
 import { useCart } from '../cart/useCart'
 import FreeShippingBar from '../components/FreeShippingBar'
 import ProductImage from '../components/ProductImage'
@@ -10,7 +9,6 @@ import { Alert, Button, Container, EmptyState, Loading } from '../components/ui'
 import { formatBRL, variationLabel } from '../lib/format'
 
 export default function CartPage() {
-  const { token } = useAuth()
   const navigate = useNavigate()
   const { cart, loading, busy, updateQuantity, removeItem, applyCoupon, removeCoupon } = useCart()
   const [couponCode, setCouponCode] = useState('')
@@ -30,18 +28,6 @@ export default function CartPage() {
   const title = (
     <h1 className="mb-7 font-serif text-[clamp(38px,5vw,52px)] leading-none font-normal">Sua sacola</h1>
   )
-
-  if (!token) {
-    return (
-      <Container width={1120} className="pt-9">
-        {title}
-        <EmptyState>
-          Entre na sua conta para ver e montar a sua sacola.
-          <Button onClick={() => navigate('/login?next=/cart')}>Entrar</Button>
-        </EmptyState>
-      </Container>
-    )
-  }
 
   if (loading) return <Loading />
 

@@ -3,7 +3,6 @@ import type { Cart } from '../api/types'
 
 export interface ActionResult {
   ok: boolean
-  needsLogin?: boolean
   error?: string
 }
 

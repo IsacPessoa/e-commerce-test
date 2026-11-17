@@ -53,7 +53,7 @@ export default function AdminOrderPage() {
   }
   if (!data) return null
 
-  const { order, customerName, customerEmail } = data
+  const { order, customerName, customerEmail, guest } = data
   const a = order.shippingAddress
   const next = NEXT_STATUSES[order.status]
 
@@ -145,7 +145,14 @@ export default function AdminOrderPage() {
 
         <div className="flex max-w-[380px] flex-[1_1_300px] flex-col gap-6">
           <Card className="text-sm leading-relaxed">
-            <h2 className="mb-2 font-semibold">Cliente</h2>
+            <h2 className="mb-2 flex items-center gap-2 font-semibold">
+              Cliente
+              {guest && (
+                <span className="rounded-full bg-sand px-2 py-0.5 text-[11px] font-semibold text-muted">
+                  Comprou sem conta
+                </span>
+              )}
+            </h2>
             <p>{customerName}</p>
             <a href={`mailto:${customerEmail}`} className="text-forest hover:text-terra">
               {customerEmail}

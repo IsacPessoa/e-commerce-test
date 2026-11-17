@@ -57,7 +57,7 @@ function ProductDetail({ product, related }: { product: Product; related: Produc
 
     const result = await addItem(variation.id, qty, { openDrawer: !buyNow })
     if (!result.ok) {
-      if (!result.needsLogin) setMessage(result.error ?? 'Não foi possível adicionar à sacola.')
+      setMessage(result.error ?? 'Não foi possível adicionar à sacola.')
       return
     }
     if (buyNow) navigate('/checkout')

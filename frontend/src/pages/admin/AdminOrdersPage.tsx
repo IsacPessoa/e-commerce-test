@@ -72,6 +72,11 @@ export default function AdminOrdersPage() {
                   <td className="px-4 py-3 whitespace-nowrap text-muted">{formatDateTime(o.createdAt)}</td>
                   <td className="px-4 py-3">
                     {o.customerName}
+                    {o.guest && (
+                      <span className="ml-2 rounded-full bg-sand px-2 py-0.5 text-[11px] font-semibold text-muted">
+                        Visitante
+                      </span>
+                    )}
                     <span className="block text-xs text-faint">{o.customerEmail}</span>
                   </td>
                   <td className="px-4 py-3">{o.itemCount}</td>
