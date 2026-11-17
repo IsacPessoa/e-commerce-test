@@ -158,6 +158,14 @@ export interface Order {
   total: number
   payment: { transactionId: string; cardBrand: string; cardLast4: string }
   timeline: OrderEvent[]
+  /** Null until the order is dispatched. */
+  shipment: Shipment | null
+}
+
+export interface Shipment {
+  carrier: string
+  trackingCode: string
+  trackingUrl: string | null
 }
 
 export interface OrderSummary {

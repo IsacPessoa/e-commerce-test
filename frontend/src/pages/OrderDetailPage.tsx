@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api, errorMessage } from '../api/client'
 import type { Order } from '../api/types'
 import ProductImage from '../components/ProductImage'
+import TrackingCard from '../components/TrackingCard'
 import { Alert, Breadcrumb, Button, Card, Container, Loading, StatusBadge } from '../components/ui'
 import { useFetch } from '../hooks/useFetch'
 import {
@@ -88,6 +89,8 @@ export default function OrderDetailPage({ guest = false }: { guest?: boolean }) 
               ))}
             </ul>
           </Card>
+
+          {order.shipment && <TrackingCard shipment={order.shipment} />}
 
           <Card>
             <h2 className="mb-5 font-semibold">Acompanhamento</h2>

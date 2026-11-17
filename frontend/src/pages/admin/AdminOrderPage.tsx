@@ -3,8 +3,10 @@ import { useParams, Link } from 'react-router-dom'
 import { api, errorMessage } from '../../api/client'
 import type { AdminOrderDetail, OrderStatus } from '../../api/types'
 import ProductImage from '../../components/ProductImage'
+import TrackingCard from '../../components/TrackingCard'
 import { Alert, Breadcrumb, Button, Card, EmptyState, Field, Loading, StatusBadge } from '../../components/ui'
 import { useFetch } from '../../hooks/useFetch'
+import TrackingForm, { type TrackingValues } from './TrackingForm'
 import {
   formatBRL,
   formatCep,
@@ -21,17 +23,39 @@ export default function AdminOrderPage() {
   const [note, setNote] = useState('')
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [shipFormOpen, setShipFormOpen] = useState(false) // asks for carrier + code before dispatching
+  const [editTracking, setEditTracking] = useState(false)
 
-  async function changeStatus(status: OrderStatus) {
+  async function changeStatus(status: OrderStatus, extra?: Record<string, string | null>) {
+    // Marking as shipped is confirmed by submitting the tracking form, so no second prompt there.
     const verb = status === 'CANCELED' ? 'Cancelar o pedido, devolver o estoque e estornar o pagamento?' : `Mudar o status para "${STATUS_LABEL[status]}"? O cliente receberá um e-mail.`
-    if (!window.confirm(verb)) return
+    if (!extra && !window.confirm(verb)) return
 
     setBusy(true)
     setMessage(null)
     try {
-      await api(`/api/admin/orders/${id}/status`, { body: { status, note: note.trim() || null } })
+      await api(`/api/admin/orders/${id}/status`, { body: { status, note: note.trim() || null, ...extra } })
       setNote('')
+      setShipFormOpen(false)
       setMessage({ type: 'success', text: `Status alterado para ${STATUS_LABEL[status]}.` })
+      reload()
+    } catch (e) {
+      setMessage({ type: 'error', text: errorMessage(e) })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function saveTracking(v: TrackingValues) {
+    setBusy(true)
+    setMessage(null)
+    try {
+      await api(`/api/admin/orders/${id}/tracking`, {
+        method: 'PUT',
+        body: { carrier: v.carrier, trackingCode: v.trackingCode, trackingUrl: v.trackingUrl || null },
+      })
+      setEditTracking(false)
+      setMessage({ type: 'success', text: 'Rastreio atualizado.' })
       reload()
     } catch (e) {
       setMessage({ type: 'error', text: errorMessage(e) })
@@ -90,7 +114,7 @@ export default function AdminOrderPage() {
                       variant={status === 'CANCELED' ? 'danger' : 'primary'}
                       size="sm"
                       disabled={busy}
-                      onClick={() => changeStatus(status)}
+                      onClick={() => (status === 'SHIPPED' ? setShipFormOpen(true) : changeStatus(status))}
                     >
                       {status === 'CANCELED' ? 'Cancelar pedido' : `Marcar como ${STATUS_LABEL[status].toLowerCase()}`}
                     </Button>
@@ -98,8 +122,42 @@ export default function AdminOrderPage() {
                 </div>
               </>
             )}
+            {shipFormOpen && (
+              <TrackingForm
+                submitLabel="Confirmar envio"
+                busy={busy}
+                onCancel={() => setShipFormOpen(false)}
+                onSubmit={(v) =>
+                  changeStatus('SHIPPED', {
+                    carrier: v.carrier,
+                    trackingCode: v.trackingCode,
+                    trackingUrl: v.trackingUrl || null,
+                  })
+                }
+              />
+            )}
             {message && <Alert type={message.type}>{message.text}</Alert>}
           </Card>
+
+          {order.shipment && (
+            <div className="flex flex-col gap-3">
+              <TrackingCard shipment={order.shipment} />
+              {order.status === 'SHIPPED' &&
+                (editTracking ? (
+                  <TrackingForm
+                    initial={order.shipment}
+                    submitLabel="Salvar rastreio"
+                    busy={busy}
+                    onCancel={() => setEditTracking(false)}
+                    onSubmit={(v) => saveTracking(v)}
+                  />
+                ) : (
+                  <Button variant="secondary" size="sm" className="self-start" onClick={() => setEditTracking(true)}>
+                    Corrigir rastreio
+                  </Button>
+                ))}
+            </div>
+          )}
 
           <Card>
             <h2 className="mb-2 font-semibold">Itens</h2>

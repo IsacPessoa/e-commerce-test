@@ -75,9 +75,9 @@ Legenda de esforço: **P** (pequeno, até meio dia), **M** (médio, 1 a 2 dias),
 - **Design**: campos CPF e celular na etapa "Identificação".
 - **Falta**: colunas no usuário (ou no pedido), validação de CPF (dígitos verificadores) e máscara. **Cuidado com LGPD**: guardar só o necessário.
 
-### 9. Código de rastreio (esforço P)
-- **Design**: a confirmação diz "enviamos... o código de rastreio para o seu e-mail".
-- **Falta**: campo `tracking_code` e transportadora no pedido, preenchido quando vai para `SHIPPED` (a ação de admin pede o código), mostrado na tela do pedido e no e-mail de envio.
+### 9. Código de rastreio ✅ feito (versão manual)
+- **Feito**: ao marcar um pedido como **Enviado**, o admin informa a transportadora e o código (e, se quiser, o link). O backend exige os dois, valida o formato (Correios: `AA123456789BR`; outras: 5 a 50 caracteres), aceita só link `http(s)` (nada de `javascript:`) e, para Correios sem link, usa o de rastreio dos Correios (`app.shipping.correios-tracking-url`). Dá para **corrigir** enquanto está "Enviado" (`PUT /api/admin/orders/{id}/tracking`). O cliente vê o cartão "Rastreamento" no pedido (conta ou link de visitante), com código copiável e link para a transportadora, e o e-mail de envio traz tudo isso.
+- **Falta (integração real, ver a conversa sobre envio)**: peso e dimensões no produto, cotação de frete por API (agregador como Melhor Envio/Frenet, ou Correios com contrato) atrás de uma interface `ShippingProvider`, geração de etiqueta, e **rastreio automático** (webhook ou consulta) que leva o pedido sozinho a "Entregue". Também: e-mail ao corrigir o código (hoje a correção não avisa o cliente), e o link padrão dos Correios deve ser conferido no ambiente real.
 
 ### 10. Retirar na loja (esforço M)
 - **Design**: opção "Retirar na loja, pronto em 2 horas" (só para SP).
