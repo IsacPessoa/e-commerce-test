@@ -1,6 +1,12 @@
 package br.com.ecommerce.backend.controller;
 
+import br.com.ecommerce.backend.dto.AdminOrderDetailResponse;
+import br.com.ecommerce.backend.dto.AdminOrderSummaryResponse;
 import br.com.ecommerce.backend.dto.OrderResponse;
+import br.com.ecommerce.backend.dto.PageResponse;
+import br.com.ecommerce.backend.entity.OrderStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import br.com.ecommerce.backend.dto.UpdateOrderStatusRequest;
 import br.com.ecommerce.backend.entity.User;
 import br.com.ecommerce.backend.service.OrderService;
@@ -19,6 +25,20 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminOrderController {
 
     private final OrderService orderService;
+
+    @GetMapping
+    public PageResponse<AdminOrderSummaryResponse> list(@RequestParam(required = false) OrderStatus status,
+                                                        @RequestParam(defaultValue = "0") int page,
+                                                        @RequestParam(defaultValue = "20") int size) {
+        return PageResponse.of(
+                orderService.listAll(status, Math.max(page, 0), Math.min(Math.max(size, 1), 100)),
+                AdminOrderSummaryResponse::from);
+    }
+
+    @GetMapping("/{id}")
+    public AdminOrderDetailResponse get(@PathVariable Long id) {
+        return AdminOrderDetailResponse.from(orderService.findAny(id));
+    }
 
     @PostMapping("/{id}/status")
     public OrderResponse updateStatus(@AuthenticationPrincipal User admin,

@@ -24,6 +24,10 @@ import br.com.ecommerce.backend.repository.CouponRepository;
 import br.com.ecommerce.backend.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -76,6 +80,18 @@ public class OrderService {
     @Transactional(readOnly = true)
     public Order findOwned(User user, Long id) {
         return orderRepository.findByIdAndUserId(id, user.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<Order> listAll(OrderStatus status, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
+        return status == null ? orderRepository.findAllBy(pageable) : orderRepository.findByStatus(status, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Order findAny(Long id) {
+        return orderRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
     }
 
