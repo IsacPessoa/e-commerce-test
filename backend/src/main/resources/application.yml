@@ -22,6 +22,10 @@ spring:
           starttls:
             enable: false
 
+  web:
+    error:
+      include-stacktrace: never
+
 jwt:
   secret: RQoHBv9/cdavBvIRGDsT8UYxPtSi0OAKHiu/aDW7YaQ=
   expiration: 3600000
