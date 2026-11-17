@@ -12,6 +12,8 @@ import br.com.ecommerce.backend.entity.PaymentStatus;
 import br.com.ecommerce.backend.entity.ProductVariation;
 import br.com.ecommerce.backend.entity.ShippingAddress;
 import br.com.ecommerce.backend.entity.User;
+import br.com.ecommerce.backend.event.OrderPlacedEvent;
+import br.com.ecommerce.backend.event.OrderStatusChangedEvent;
 import br.com.ecommerce.backend.exception.InsufficientStockException;
 import br.com.ecommerce.backend.exception.InvalidCouponException;
 import br.com.ecommerce.backend.exception.InvalidStatusTransitionException;
@@ -21,6 +23,7 @@ import br.com.ecommerce.backend.repository.CouponRepository;
 import br.com.ecommerce.backend.repository.OrderRepository;
 import br.com.ecommerce.backend.repository.ProductVariationRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,6 +40,7 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final ProductVariationRepository productVariationRepository;
     private final CouponRepository couponRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public Order place(User user, PlaceOrderRequest request) {
@@ -58,7 +62,9 @@ public class OrderService {
         cart.setCoupon(null);
         cart.setUpdatedAt(LocalDateTime.now());
 
-        return orderRepository.save(order);
+        Order saved = orderRepository.save(order);
+        eventPublisher.publishEvent(new OrderPlacedEvent(saved.getId()));
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -102,6 +108,7 @@ public class OrderService {
         order.setStatus(target);
         order.setUpdatedAt(LocalDateTime.now());
         order.addHistory(target, note);
+        eventPublisher.publishEvent(new OrderStatusChangedEvent(order.getId(), target));
     }
 
     private void cancelOrder(Order order, String reason) {

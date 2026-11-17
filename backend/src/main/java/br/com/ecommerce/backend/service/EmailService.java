@@ -14,13 +14,17 @@ public class EmailService {
     public void sendPasswordResetEmail(String to, String token) {
         String link = "http://localhost:5173/reset-password?token=" + token;
 
+        send(to, "Password reset", "Click the link below to reset your password:\n\n"
+                + link
+                + "\n\nThis link expires in 1 hour.");
+    }
+
+    public void send(String to, String subject, String text) {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom("no-reply@ecommerce.local");
         message.setTo(to);
-        message.setSubject("Password reset");
-        message.setText("Click the link below to reset your password:\n\n"
-                + link
-                + "\n\nThis link expires in 1 hour.");
+        message.setSubject(subject);
+        message.setText(text);
 
         mailSender.send(message);
     }
