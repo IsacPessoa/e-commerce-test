@@ -1,11 +1,14 @@
 package br.com.ecommerce.backend.service;
 
+import br.com.ecommerce.backend.dto.CepResponse;
+import br.com.ecommerce.backend.dto.ShippingEstimateResponse;
 import br.com.ecommerce.backend.dto.ShippingOptionResponse;
 import br.com.ecommerce.backend.dto.ShippingQuoteResponse;
 import br.com.ecommerce.backend.entity.Address;
 import br.com.ecommerce.backend.entity.Cart;
 import br.com.ecommerce.backend.entity.ShippingMethod;
 import br.com.ecommerce.backend.entity.User;
+import br.com.ecommerce.backend.exception.BadRequestException;
 import br.com.ecommerce.backend.exception.EmptyCartException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -56,6 +59,7 @@ public class ShippingService {
 
     private final CartService cartService;
     private final AddressService addressService;
+    private final CepService cepService;
 
     @Transactional
     public ShippingQuoteResponse quote(User user, Long addressId) {
@@ -74,6 +78,19 @@ public class ShippingService {
                 orderValue,
                 FREE_SHIPPING_THRESHOLD,
                 calculateOptions(address.getState(), orderValue));
+    }
+
+    public ShippingEstimateResponse estimate(String cep, BigDecimal orderValue) {
+        if (orderValue.signum() < 0) {
+            throw new BadRequestException("Order value cannot be negative");
+        }
+
+        CepResponse place = cepService.lookup(cep);
+
+        return new ShippingEstimateResponse(
+                place.city() + "/" + place.state(),
+                place.state(),
+                calculateOptions(place.state().toUpperCase(), orderValue));
     }
 
     public List<ShippingOptionResponse> calculateOptions(String state, BigDecimal orderValue) {

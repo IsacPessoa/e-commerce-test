@@ -1,5 +1,6 @@
 package br.com.ecommerce.backend.controller;
 
+import br.com.ecommerce.backend.dto.ShippingEstimateResponse;
 import br.com.ecommerce.backend.dto.ShippingQuoteResponse;
 import br.com.ecommerce.backend.entity.User;
 import br.com.ecommerce.backend.service.ShippingService;
@@ -10,12 +11,19 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
+
 @RestController
 @RequestMapping("/api/shipping")
 @RequiredArgsConstructor
 public class ShippingController {
 
     private final ShippingService shippingService;
+
+    @GetMapping("/estimate")
+    public ShippingEstimateResponse estimate(@RequestParam String cep, @RequestParam BigDecimal orderValue) {
+        return shippingService.estimate(cep, orderValue);
+    }
 
     @GetMapping("/options")
     public ShippingQuoteResponse options(@AuthenticationPrincipal User user,
