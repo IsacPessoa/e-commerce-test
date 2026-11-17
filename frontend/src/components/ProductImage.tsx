@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 const TONES = [
   { bg: '#ebe4d9', fg: '#c9bda9' },
   { bg: '#e3ece6', fg: '#b5c9bd' },
@@ -10,19 +12,26 @@ export default function ProductImage({
   seed,
   label,
   src,
+  alt,
   className = '',
 }: {
   seed: number
   label: string
   src?: string | null
+  /** Alt text of the photo; falls back to the label. */
+  alt?: string | null
   className?: string
 }) {
-  if (src) {
+  // If the photo fails to load (deleted, server down) we show the placeholder instead of a broken icon.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+
+  if (src && src !== failedSrc) {
     return (
       <img
         src={src}
-        alt={label}
+        alt={alt || label}
         loading="lazy"
+        onError={() => setFailedSrc(src)}
         className={`h-full w-full object-cover transition-transform duration-[900ms] ease-[cubic-bezier(.2,.7,.2,1)] group-hover:scale-105 ${className}`}
       />
     )

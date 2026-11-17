@@ -379,7 +379,7 @@ export default function CheckoutPage() {
                 <div key={item.id} className="flex items-center gap-3">
                   <div className="relative flex-none">
                     <div className="h-16 w-[52px] overflow-hidden rounded-lg bg-sand-2">
-                      <ProductImage seed={item.productVariationId} label={item.productName} />
+                      <ProductImage seed={item.productVariationId} label={item.productName} src={item.imageUrl} />
                     </div>
                     <span className="absolute -top-1.5 -right-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ink text-[11px] text-cream">
                       {item.quantity}

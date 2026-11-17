@@ -82,7 +82,7 @@ export default function CartDrawer() {
               {cart?.items.map((item) => (
                 <div key={item.id} className="flex min-w-0 gap-3.5 border-b border-line py-4">
                   <div className="h-[95px] w-[76px] flex-none overflow-hidden rounded-[10px] bg-sand-2">
-                    <ProductImage seed={item.productVariationId} label={item.productName} />
+                    <ProductImage seed={item.productVariationId} label={item.productName} src={item.imageUrl} />
                   </div>
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <div className="flex justify-between gap-2">

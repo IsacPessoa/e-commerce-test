@@ -93,6 +93,10 @@ export function priceRange(product: Product) {
   return { min: Math.min(...prices), max: Math.max(...prices) }
 }
 
+/** Main photo of the first product that has one; used as the cover of a category. */
+export const coverOf = (products: Product[]): string | null =>
+  products.find((p) => p.images.length > 0)?.images[0].url ?? null
+
 export const isSoldOut = (product: Product) => activeVariations(product).every((v) => v.stockQuantity <= 0)
 
 export type GuideKey = 'top' | 'bottom' | 'shoes' | 'hat'

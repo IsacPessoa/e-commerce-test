@@ -70,7 +70,7 @@ export default function CartPage() {
           {cart.items.map((item) => (
             <div key={item.id} className="flex items-center gap-[18px] border-b border-line py-[18px]">
               <div className="h-[120px] w-24 flex-none overflow-hidden rounded-xl bg-sand-2">
-                <ProductImage seed={item.productVariationId} label={item.productName} />
+                <ProductImage seed={item.productVariationId} label={item.productName} src={item.imageUrl} />
               </div>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <div className="font-medium">{item.productName}</div>

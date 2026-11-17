@@ -4,7 +4,7 @@ import ProductCard from '../components/ProductCard'
 import ProductImage from '../components/ProductImage'
 import RemoteImage from '../components/RemoteImage'
 import { Alert, Container, Kicker, Loading } from '../components/ui'
-import { categoryCopy } from '../lib/catalog'
+import { categoryCopy, coverOf } from '../lib/catalog'
 
 const HERO_IMAGE =
   'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1000&h=900&fit=crop&crop=center&q=80'
@@ -74,7 +74,7 @@ export default function HomePage() {
                 style={{ animationDelay: `${index * 70}ms` }}
               >
                 <div className="aspect-square overflow-hidden rounded-[14px] bg-sand-2">
-                  <ProductImage seed={category.products[0].id} label={category.name} />
+                  <ProductImage seed={category.products[0].id} label={category.name} src={coverOf(category.products)} />
                 </div>
                 <div className="flex items-baseline justify-between">
                   <span className="font-medium">{category.name}</span>

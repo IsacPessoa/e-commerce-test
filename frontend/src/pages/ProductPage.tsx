@@ -27,6 +27,9 @@ function ProductDetail({ product, related }: { product: Product; related: Produc
   const [message, setMessage] = useState<string | null>(null)
   const [guideOpen, setGuideOpen] = useState(false)
   const [openAccordion, setOpenAccordion] = useState<number | null>(0)
+  const [photoIndex, setPhotoIndex] = useState(0)
+  const photos = product.images
+  const photo = photos[photoIndex] ?? photos[0]
 
   const variation = findVariation(product, color, size)
   const stock = variation?.stockQuantity ?? 0
@@ -80,8 +83,28 @@ function ProductDetail({ product, related }: { product: Product; related: Produc
         />
         <div className="flex flex-wrap items-start gap-[clamp(24px,4vw,56px)]">
           <div className="flex flex-[1_1_480px] gap-3.5">
+            {photos.length > 1 && (
+              <div className="relative w-[68px] flex-none">
+                <div className="absolute inset-0 flex flex-col gap-2.5 overflow-y-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {photos.map((p, i) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setPhotoIndex(i)}
+                      aria-label={`Ver foto ${i + 1} de ${photos.length}`}
+                      aria-current={i === photoIndex}
+                      className={`aspect-[4/5] w-full flex-none overflow-hidden rounded-[10px] bg-sand-2 ring-2 ring-offset-2 ring-offset-cream transition ${
+                        i === photoIndex ? 'ring-ink' : 'opacity-70 ring-transparent hover:opacity-100'
+                      }`}
+                    >
+                      <ProductImage seed={product.id} label={product.name} src={p.url} alt={p.alt} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="relative aspect-[4/5] flex-1 overflow-hidden rounded-[18px] bg-sand-2">
-              <ProductImage seed={product.id} label={product.name} />
+              <ProductImage seed={product.id} label={product.name} src={photo?.url} alt={photo?.alt} />
             </div>
           </div>
 

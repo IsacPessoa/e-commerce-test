@@ -18,17 +18,21 @@ Legenda de esforço: **P** (pequeno, até meio dia), **M** (médio, 1 a 2 dias),
 
 ## Prioridade alta
 
-### 1. Fotos de produto (esforço G)
-- **Design**: galeria com 3 miniaturas e imagem principal; cards, banners de categoria, sacola, checkout e pedido mostram a foto.
-- **Hoje**: placeholder com a inicial do produto (`ProductImage`).
-- **Falta**: tabela `product_images` (produto, variação opcional para foto por cor, posição, principal), upload com validação de tipo/tamanho e nome gerado, interface `FileStorage` (disco local, depois MinIO). Incluir `productId` e `imageUrl` em `CartItemResponse`, `OrderItem`, e no resumo do checkout (hoje só têm `productVariationId`/`sku`).
-- **Depende de**: nada. É o passo 3 do plano do admin.
+### 1. Fotos de produto ✅ feito (restam detalhes)
+- **Feito (passo 3 do admin)**: tabela `product_images`, interface `FileStorage` com implementação em disco (`backend/uploads/`, ignorada no git), upload só para admin (`POST /api/admin/products/{id}/images`), reordenar (`PUT .../images/order`, a primeira é a principal) e apagar. Validação pelo **conteúdo** do arquivo (JPEG/PNG/WebP, SVG recusado), limite de 5 MB, 8 fotos por produto, até 8000 px por lado, arquivo truncado recusado, nome gerado (UUID). Servidas publicamente em `/api/images/{chave}` com cache de 1 ano. `productId` e `imageUrl` já vêm no carrinho, resumo do checkout e pedido. A loja mostra as fotos (cards, categorias, galeria com miniaturas, sacola, checkout, pedido), com o placeholder como fallback.
+- **Falta**:
+  - Tela de upload no `/admin` (passo 4). Até lá o upload é por `curl`.
+  - **Foto por cor** (a variação de cor trocar a foto principal). Hoje a foto é do produto, não da variação.
+  - Miniaturas e redimensionamento (hoje serve o original, até 5 MB; ideal gerar versões menores) e conversão para WebP.
+  - Trocar o disco local por MinIO/S3 (só escrever outra implementação de `FileStorage`).
+  - Fotos órfãs: se o processo cair entre gravar o arquivo e confirmar a transação, sobra um arquivo sem linha no banco (limpeza periódica comparando disco x tabela).
+  - A lista de pedidos (`OrderSummaryResponse`) não traz foto.
 
 ### 2. Promoções e ofertas (esforço G)
 - **Design**: preço "de/por", selo `-X%`, página **Ofertas**, seção "Ofertas da semana" na home com **contagem regressiva**, filtro "Somente ofertas", ordenação "Maior desconto".
 - **Hoje**: nada. Só existe cupom.
 - **Falta**: modelo de preço promocional (por exemplo `compare_at_price` na variação, ou tabela `promotions` com início/fim e escopo produto/categoria), cálculo do desconto percentual, endpoint de ofertas, data de término da semana. O pedido precisa **congelar** o preço original e o promocional. Definir a regra de **cumulatividade com cupom**.
-- **Depende de**: item 1 (as ofertas ficam fracas sem foto). É o "resto do Marco 5".
+- **Depende de**: nada (o item 1 já foi feito). É o "resto do Marco 5".
 
 ### 3. Telas de administração (esforço G)
 - **Design**: não mostra (é só a loja), mas é o que dá vida aos itens 1, 2, 12 e 13.

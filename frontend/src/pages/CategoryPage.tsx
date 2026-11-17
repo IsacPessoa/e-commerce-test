@@ -8,6 +8,7 @@ import {
   activeVariations,
   categoryCopy,
   colorHex,
+  coverOf,
   compareSizes,
   priceRange,
   type Category,
@@ -60,7 +61,7 @@ function CategoryView({ category }: { category: Category }) {
           <p className="max-w-[440px] leading-relaxed text-muted">{copy.desc}</p>
         </div>
         <div className="h-[260px] overflow-hidden bg-sand-3">
-          <ProductImage seed={category.products[0].id} label={category.name} />
+          <ProductImage seed={category.products[0].id} label={category.name} src={coverOf(category.products)} />
         </div>
       </section>
 

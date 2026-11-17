@@ -118,7 +118,7 @@ export default function OrderDetailPage() {
               {order.items.map((item) => (
                 <li key={item.sku} className="flex items-center gap-4 py-3 text-sm">
                   <div className="h-16 w-[52px] flex-none overflow-hidden rounded-lg bg-sand-2">
-                    <ProductImage seed={item.sku.length} label={item.productName} />
+                    <ProductImage seed={item.sku.length} label={item.productName} src={item.imageUrl} />
                   </div>
                   <span className="flex-1">
                     {item.quantity}x {item.productName}

@@ -16,7 +16,7 @@ export default function ProductCard({ product, index = 0 }: { product: Product; 
       style={{ animationDelay: `${(index % 8) * 70}ms` }}
     >
       <div className="relative aspect-[4/5] overflow-hidden rounded-[14px] bg-sand-2">
-        <ProductImage seed={product.id} label={product.name} />
+        <ProductImage seed={product.id} label={product.name} src={product.images[0]?.url} alt={product.images[0]?.alt} />
         {soldOut && (
           <span className="absolute top-3 left-3 rounded-full bg-cream px-2.5 py-1 text-xs font-semibold text-ink">
             Esgotado

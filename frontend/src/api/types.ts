@@ -8,6 +8,12 @@ export interface Variation {
   active: boolean
 }
 
+export interface ProductPhoto {
+  id: number
+  url: string
+  alt: string | null
+}
+
 export interface Product {
   id: number
   name: string
@@ -17,10 +23,12 @@ export interface Product {
   active: boolean
   createdAt: string
   variations: Variation[]
+  images: ProductPhoto[]
 }
 
 export interface CartItem {
   id: number
+  productId: number
   productVariationId: number
   productName: string
   sku: string
@@ -29,6 +37,7 @@ export interface CartItem {
   unitPrice: number
   quantity: number
   subtotal: number
+  imageUrl: string | null
 }
 
 export interface Cart {
@@ -106,6 +115,7 @@ export interface CheckoutSummary {
 export type OrderStatus = 'PAID' | 'PROCESSING' | 'SHIPPED' | 'DELIVERED' | 'CANCELED'
 
 export interface OrderItem {
+  productId: number | null
   productName: string
   sku: string
   size: string | null
@@ -113,6 +123,7 @@ export interface OrderItem {
   unitPrice: number
   quantity: number
   subtotal: number
+  imageUrl: string | null
 }
 
 export interface OrderEvent {
