@@ -123,6 +123,15 @@ public class GlobalExceptionHandler {
         ));
     }
 
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<Map<String, Object>> handleConflict(ConflictException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                "timestamp", LocalDateTime.now(),
+                "status", HttpStatus.CONFLICT.value(),
+                "message", ex.getMessage()
+        ));
+    }
+
     @ExceptionHandler(DuplicateSkuException.class)
     public ResponseEntity<Map<String, Object>> handleDuplicateSku(DuplicateSkuException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(

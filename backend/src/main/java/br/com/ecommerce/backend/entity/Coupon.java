@@ -1,6 +1,7 @@
 package br.com.ecommerce.backend.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -11,6 +12,9 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
+// Only changed columns are written. used_count is bumped by atomic UPDATEs when orders are placed or
+// canceled; a full-row UPDATE from an admin edit would overwrite it with a stale value.
+@DynamicUpdate
 @Entity
 @Table(name = "coupons")
 @Getter
@@ -51,6 +55,23 @@ public class Coupon {
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
+
+    public CouponStatus status() {
+        LocalDateTime now = LocalDateTime.now();
+        if (!Boolean.TRUE.equals(active)) {
+            return CouponStatus.INACTIVE;
+        }
+        if (startsAt != null && now.isBefore(startsAt)) {
+            return CouponStatus.SCHEDULED;
+        }
+        if (expiresAt != null && !now.isBefore(expiresAt)) {
+            return CouponStatus.EXPIRED;
+        }
+        if (maxUses != null && usedCount >= maxUses) {
+            return CouponStatus.EXHAUSTED;
+        }
+        return CouponStatus.ACTIVE;
+    }
 
     public Optional<String> validationError(BigDecimal subtotal) {
         LocalDateTime now = LocalDateTime.now();
