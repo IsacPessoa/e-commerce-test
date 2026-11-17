@@ -5,6 +5,7 @@ import br.com.ecommerce.backend.dto.LoginRequest;
 import br.com.ecommerce.backend.dto.RegisterRequest;
 import br.com.ecommerce.backend.dto.ResetPasswordRequest;
 import br.com.ecommerce.backend.entity.PasswordResetToken;
+import br.com.ecommerce.backend.entity.Role;
 import br.com.ecommerce.backend.entity.User;
 import br.com.ecommerce.backend.exception.EmailAlreadyInUseException;
 import br.com.ecommerce.backend.exception.InvalidCredentialsException;
@@ -38,6 +39,7 @@ public class AuthService {
         user.setName(request.name());
         user.setEmail(request.email());
         user.setPasswordHash(passwordEncoder.encode(request.password()));
+        user.setRole(Role.CUSTOMER);
         user.setCreatedAt(LocalDateTime.now());
 
         return userRepository.save(user);

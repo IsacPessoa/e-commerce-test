@@ -27,6 +27,9 @@ public class User {
     @Column(name = "password_hash")
     private String passwordHash;
 
+    @Enumerated(EnumType.STRING)
+    private Role role;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 

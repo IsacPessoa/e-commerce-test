@@ -10,7 +10,7 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
   }`
 
 export default function Layout() {
-  const { email, logout } = useAuth()
+  const { email, isAdmin, logout } = useAuth()
   const navigate = useNavigate()
   const cart = useFetch<Cart>('/api/cart')
   const { reload } = cart
@@ -47,6 +47,9 @@ export default function Layout() {
             Emails (Mailpit) ↗
           </a>
           <div className="ml-auto flex items-center gap-3 text-sm text-slate-600">
+            {isAdmin && (
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Admin</span>
+            )}
             <span className="hidden sm:inline">{email}</span>
             <button
               onClick={() => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, tokenStore } from '../api/client'
-import { AuthContext } from './auth-context'
+import { AuthContext, type Role } from './auth-context'
 
 function emailFromToken(token: string | null): string | null {
   if (!token) return null
@@ -14,12 +14,26 @@ function emailFromToken(token: string | null): string | null {
 
 export default function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(() => tokenStore.get())
+  const [profile, setProfile] = useState<{ token: string; role: Role } | null>(null)
 
   useEffect(() => {
     const onLogout = () => setToken(null)
     window.addEventListener('auth:logout', onLogout)
     return () => window.removeEventListener('auth:logout', onLogout)
   }, [])
+
+  useEffect(() => {
+    if (!token) return
+
+    let cancelled = false
+    api<{ role: Role }>('/api/me')
+      .then((me) => !cancelled && setProfile({ token, role: me.role }))
+      .catch(() => undefined)
+
+    return () => {
+      cancelled = true
+    }
+  }, [token])
 
   const login = useCallback(async (email: string, password: string) => {
     const { token: newToken } = await api<{ token: string }>('/api/auth/login', {
@@ -42,10 +56,18 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     setToken(null)
   }, [])
 
-  const value = useMemo(
-    () => ({ token, email: emailFromToken(token), login, register, logout }),
-    [token, login, register, logout],
-  )
+  const value = useMemo(() => {
+    const role = profile?.token === token ? profile.role : null
+    return {
+      token,
+      email: emailFromToken(token),
+      role,
+      isAdmin: role === 'ADMIN',
+      login,
+      register,
+      logout,
+    }
+  }, [token, profile, login, register, logout])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

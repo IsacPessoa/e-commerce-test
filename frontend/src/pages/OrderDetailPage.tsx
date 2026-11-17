@@ -2,14 +2,14 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, errorMessage } from '../api/client'
 import type { Order, OrderStatus } from '../api/types'
-import { Alert, Button, Card, Field, Loading, PageTitle, StatusBadge } from '../components/ui'
+import { useAuth } from '../auth/useAuth'
+import { Alert, Button, Card, Loading, PageTitle, StatusBadge } from '../components/ui'
 import { useFetch } from '../hooks/useFetch'
 import { formatBRL, formatCep, formatDateTime, STATUS_LABEL, variationLabel } from '../lib/format'
 
 const OPERATOR_ACTIONS: OrderStatus[] = ['PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELED']
 
-function OperatorPanel({ orderId, onChanged }: { orderId: number; onChanged: () => void }) {
-  const [key, setKey] = useState('dev-operator-key-change-me')
+function AdminPanel({ orderId, onChanged }: { orderId: number; onChanged: () => void }) {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -18,9 +18,7 @@ function OperatorPanel({ orderId, onChanged }: { orderId: number; onChanged: () 
     setMessage(null)
     try {
       await api(`/api/admin/orders/${orderId}/status`, {
-        body: { status, note: `Set to ${status} from the dev panel` },
-        headers: { 'X-Operator-Key': key },
-        keepSessionOn401: true,
+        body: { status, note: `Set to ${status} by an administrator` },
       })
       setMessage({ type: 'success', text: `Status changed to ${STATUS_LABEL[status]}` })
       onChanged()
@@ -33,11 +31,10 @@ function OperatorPanel({ orderId, onChanged }: { orderId: number; onChanged: () 
 
   return (
     <Card className="border-dashed border-amber-300 bg-amber-50">
-      <h2 className="mb-1 font-semibold text-amber-900">Operator tools (dev only)</h2>
+      <h2 className="mb-1 font-semibold text-amber-900">Admin: update order status</h2>
       <p className="mb-3 text-xs text-amber-800">
-        Simulates the store moving the order forward. Each change sends a status email to Mailpit.
+        Moves the order forward. Each change sends a status email to the customer.
       </p>
-      <Field label="X-Operator-Key" value={key} onChange={(e) => setKey(e.target.value)} className="mb-3" />
       <div className="flex flex-wrap gap-2">
         {OPERATOR_ACTIONS.map((status) => (
           <Button
@@ -61,6 +58,7 @@ function OperatorPanel({ orderId, onChanged }: { orderId: number; onChanged: () 
 
 export default function OrderDetailPage() {
   const { id } = useParams()
+  const { isAdmin } = useAuth()
   const { data: order, error, loading, reload } = useFetch<Order>(`/api/orders/${id}`)
   const [cancelError, setCancelError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -133,7 +131,7 @@ export default function OrderDetailPage() {
             </ol>
           </Card>
 
-          {import.meta.env.DEV && <OperatorPanel orderId={order.id} onChanged={reload} />}
+          {isAdmin && <AdminPanel orderId={order.id} onChanged={reload} />}
         </div>
 
         <div className="space-y-6">
