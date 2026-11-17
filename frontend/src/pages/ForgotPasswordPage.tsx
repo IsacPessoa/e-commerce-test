@@ -6,7 +6,7 @@ import { Alert, Button, Field } from '../components/ui'
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
-  const [message, setMessage] = useState<string | null>(null)
+  const [sent, setSent] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -15,8 +15,8 @@ export default function ForgotPasswordPage() {
     setBusy(true)
     setError(null)
     try {
-      const response = await api<{ message: string }>('/api/auth/forgot-password', { body: { email } })
-      setMessage(response.message)
+      await api('/api/auth/forgot-password', { body: { email } })
+      setSent(true)
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -25,32 +25,33 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <AuthLayout title="Forgot password">
-      {message ? (
-        <div className="space-y-3">
-          <Alert type="success">{message}</Alert>
-          <p className="text-sm text-slate-600">
-            There is no real mail server here: open{' '}
-            <a href="http://localhost:8025" target="_blank" rel="noreferrer" className="text-indigo-600 hover:underline">
-              Mailpit
-            </a>{' '}
-            to read the email and follow the link.
-          </p>
+    <AuthLayout title="Esqueci minha senha">
+      {sent ? (
+        <div className="flex flex-col gap-3">
+          <Alert type="success">Se o e-mail existir, enviamos um link para redefinir a senha.</Alert>
+          {import.meta.env.DEV && (
+            <p className="text-sm text-muted">
+              Ambiente de teste: não há servidor de e-mail real. Abra o{' '}
+              <a href="http://localhost:8025" target="_blank" rel="noreferrer" className="text-forest underline">
+                Mailpit
+              </a>{' '}
+              para ler a mensagem e seguir o link.
+            </p>
+          )}
         </div>
       ) : (
-        <form onSubmit={onSubmit} className="space-y-4">
+        <form onSubmit={onSubmit} className="flex flex-col gap-4">
+          <p className="text-sm text-muted">Informe o e-mail da sua conta e enviaremos um link para criar uma nova senha.</p>
           {error && <Alert type="error">{error}</Alert>}
-          <Field label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
-          <Button type="submit" disabled={busy} className="w-full">
-            {busy ? 'Sending...' : 'Send reset link'}
+          <Field label="E-mail" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+          <Button type="submit" disabled={busy}>
+            {busy ? 'Enviando…' : 'Enviar link'}
           </Button>
         </form>
       )}
-      <p className="mt-4 text-sm">
-        <Link to="/login" className="text-indigo-600 hover:underline">
-          Back to login
-        </Link>
-      </p>
+      <Link to="/login" className="text-sm text-forest hover:text-terra">
+        ← Voltar para o login
+      </Link>
     </AuthLayout>
   )
 }

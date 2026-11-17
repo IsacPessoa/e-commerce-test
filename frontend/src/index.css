@@ -1,1 +1,96 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "DM Sans Variable", system-ui, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+
+  --color-cream: #f6f2ec;
+  --color-sand: #e9e1d4;
+  --color-sand-2: #ebe4d9;
+  --color-sand-3: #d9cfbf;
+  --color-paper: #fffdf9;
+  --color-line: #e4ddd2;
+  --color-edge: #d6cdbf;
+  --color-ink: #22302a;
+  --color-forest: #2f5d4e;
+  --color-muted: #5b6a62;
+  --color-faint: #7d8a83;
+  --color-terra: #c4673f;
+  --color-terra-soft: #fbeee7;
+  --color-mint: #e3ece6;
+  --color-danger: #b8382f;
+  --color-danger-soft: #f8e5e1;
+
+  --animate-fade-up: fade-up 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-fade-in: fade-in 0.3s ease both;
+  --animate-slide-in: slide-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes slide-in {
+    from {
+      transform: translateX(100%);
+    }
+    to {
+      transform: none;
+    }
+  }
+}
+
+@layer base {
+  body {
+    margin: 0;
+    background: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  input,
+  select,
+  button,
+  textarea {
+    font: inherit;
+  }
+}
+
+@layer components {
+  .lift {
+    transition:
+      transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 0.3s ease,
+      filter 0.3s ease;
+  }
+  .lift:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(34, 48, 42, 0.16);
+    filter: brightness(1.06);
+  }
+  .lift:active:not(:disabled) {
+    transform: translateY(0) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

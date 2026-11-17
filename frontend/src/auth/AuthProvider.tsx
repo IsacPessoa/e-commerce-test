@@ -14,7 +14,7 @@ function emailFromToken(token: string | null): string | null {
 
 export default function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(() => tokenStore.get())
-  const [profile, setProfile] = useState<{ token: string; role: Role } | null>(null)
+  const [profile, setProfile] = useState<{ token: string; role: Role; name: string } | null>(null)
 
   useEffect(() => {
     const onLogout = () => setToken(null)
@@ -26,8 +26,8 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     if (!token) return
 
     let cancelled = false
-    api<{ role: Role }>('/api/me')
-      .then((me) => !cancelled && setProfile({ token, role: me.role }))
+    api<{ role: Role; name: string }>('/api/me')
+      .then((me) => !cancelled && setProfile({ token, role: me.role, name: me.name }))
       .catch(() => undefined)
 
     return () => {
@@ -57,10 +57,12 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(() => {
-    const role = profile?.token === token ? profile.role : null
+    const current = profile?.token === token ? profile : null
+    const role = current?.role ?? null
     return {
       token,
       email: emailFromToken(token),
+      name: current?.name ?? null,
       role,
       isAdmin: role === 'ADMIN',
       login,

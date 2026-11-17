@@ -1,163 +1,160 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
-import { api, errorMessage } from '../api/client'
-import type { Cart } from '../api/types'
-import { Alert, Button, Card, Field, Loading, PageTitle } from '../components/ui'
-import { useFetch } from '../hooks/useFetch'
+import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../auth/useAuth'
+import { useCart } from '../cart/useCart'
+import FreeShippingBar from '../components/FreeShippingBar'
+import ProductImage from '../components/ProductImage'
+import QuantityPill from '../components/QuantityPill'
+import ShippingEstimate from '../components/ShippingEstimate'
+import { Alert, Button, Container, EmptyState, Loading } from '../components/ui'
 import { formatBRL, variationLabel } from '../lib/format'
 
 export default function CartPage() {
-  const { data: cart, error: loadError, loading, reload } = useFetch<Cart>('/api/cart')
+  const { token } = useAuth()
+  const navigate = useNavigate()
+  const { cart, loading, busy, updateQuantity, removeItem, applyCoupon, removeCoupon } = useCart()
   const [couponCode, setCouponCode] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
 
-  async function run(action: () => Promise<unknown>) {
-    setBusy(true)
-    setError(null)
-    try {
-      await action()
-      reload()
-    } catch (e) {
-      setError(errorMessage(e))
-    } finally {
-      setBusy(false)
-    }
+  async function act(action: () => Promise<{ ok: boolean; error?: string }>) {
+    const result = await action()
+    setError(result.ok ? null : (result.error ?? 'Algo deu errado'))
+    return result.ok
   }
 
-  const changeQuantity = (itemId: number, quantity: number) =>
-    run(() => api(`/api/cart/items/${itemId}`, { method: 'PATCH', body: { quantity } }))
-
-  const removeItem = (itemId: number) => run(() => api(`/api/cart/items/${itemId}`, { method: 'DELETE' }))
-
-  const applyCoupon = (event: FormEvent) => {
+  async function submitCoupon(event: FormEvent) {
     event.preventDefault()
-    return run(async () => {
-      await api('/api/cart/coupon', { body: { code: couponCode } })
-      setCouponCode('')
-    })
+    if (await act(() => applyCoupon(couponCode))) setCouponCode('')
   }
 
-  const removeCoupon = () => run(() => api('/api/cart/coupon', { method: 'DELETE' }))
+  const title = (
+    <h1 className="mb-7 font-serif text-[clamp(38px,5vw,52px)] leading-none font-normal">Sua sacola</h1>
+  )
 
-  if (loading && !cart) return <Loading />
-  if (loadError) return <Alert type="error">{loadError}</Alert>
-  if (!cart) return null
-
-  if (cart.items.length === 0) {
+  if (!token) {
     return (
-      <>
-        <PageTitle>Cart</PageTitle>
-        <Card className="text-center">
-          <p className="mb-4 text-slate-600">Your cart is empty.</p>
-          <Link to="/" className="text-indigo-600 hover:underline">
-            Browse the catalog
-          </Link>
-        </Card>
-      </>
+      <Container width={1120} className="pt-9">
+        {title}
+        <EmptyState>
+          Entre na sua conta para ver e montar a sua sacola.
+          <Button onClick={() => navigate('/login?next=/cart')}>Entrar</Button>
+        </EmptyState>
+      </Container>
+    )
+  }
+
+  if (loading) return <Loading />
+
+  if (!cart || cart.items.length === 0) {
+    return (
+      <Container width={1120} className="pt-9">
+        {title}
+        <EmptyState>
+          Sua sacola está vazia.
+          <Button onClick={() => navigate('/')}>Explorar produtos</Button>
+        </EmptyState>
+      </Container>
     )
   }
 
   return (
-    <>
-      <PageTitle>Cart</PageTitle>
+    <Container width={1120} className="pt-9">
+      {title}
       {error && (
         <div className="mb-4">
           <Alert type="error">{error}</Alert>
         </div>
       )}
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-        <Card padded={false} className="h-fit divide-y divide-slate-100">
+      <div className="flex flex-wrap items-start gap-10">
+        <div className="flex flex-[1_1_520px] flex-col">
           {cart.items.map((item) => (
-            <div key={item.id} className="flex items-center gap-4 p-4">
-              <div className="flex-1">
-                <p className="font-medium text-slate-900">{item.productName}</p>
-                <p className="text-sm text-slate-500">
-                  {variationLabel(item.size, item.color)} · {item.sku} · {formatBRL(item.unitPrice)}
-                </p>
+            <div key={item.id} className="flex items-center gap-[18px] border-b border-line py-[18px]">
+              <div className="h-[120px] w-24 flex-none overflow-hidden rounded-xl bg-sand-2">
+                <ProductImage seed={item.productVariationId} label={item.productName} />
               </div>
-              <div className="flex items-center gap-1">
-                <Button
-                  variant="secondary"
-                  className="px-2.5 py-1"
-                  disabled={busy || item.quantity <= 1}
-                  onClick={() => changeQuantity(item.id, item.quantity - 1)}
-                  aria-label={`Decrease ${item.sku}`}
-                >
-                  -
-                </Button>
-                <span className="w-8 text-center text-sm">{item.quantity}</span>
-                <Button
-                  variant="secondary"
-                  className="px-2.5 py-1"
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <div className="font-medium">{item.productName}</div>
+                <div className="text-[13px] text-faint">{variationLabel(item.size, item.color)}</div>
+                <div className="text-[13px] text-faint">{formatBRL(item.unitPrice)} cada</div>
+                <button
+                  onClick={() => act(() => removeItem(item.id))}
                   disabled={busy}
-                  onClick={() => changeQuantity(item.id, item.quantity + 1)}
-                  aria-label={`Increase ${item.sku}`}
+                  className="mt-1 cursor-pointer self-start text-[13px] text-terra hover:opacity-65 disabled:opacity-50"
                 >
-                  +
-                </Button>
-              </div>
-              <p className="w-24 text-right font-medium">{formatBRL(item.subtotal)}</p>
-              <button
-                onClick={() => removeItem(item.id)}
-                disabled={busy}
-                className="text-sm text-red-600 hover:underline disabled:opacity-50"
-              >
-                Remove
-              </button>
-            </div>
-          ))}
-        </Card>
-
-        <div className="space-y-4">
-          <Card>
-            <h2 className="mb-3 font-semibold text-slate-900">Coupon</h2>
-            {cart.couponCode ? (
-              <div className="flex items-center justify-between text-sm">
-                <span>
-                  <strong>{cart.couponCode}</strong> applied
-                </span>
-                <button onClick={removeCoupon} disabled={busy} className="text-red-600 hover:underline">
-                  Remove
+                  Remover
                 </button>
               </div>
-            ) : (
-              <form onSubmit={applyCoupon} className="flex items-end gap-2">
-                <Field
-                  label="Code"
-                  value={couponCode}
-                  onChange={(e) => setCouponCode(e.target.value)}
-                  placeholder="WELCOME10"
-                  className="flex-1"
-                />
-                <Button type="submit" variant="secondary" disabled={busy || !couponCode.trim()}>
-                  Apply
-                </Button>
-              </form>
-            )}
-          </Card>
-
-          <Card>
-            <dl className="space-y-2 text-sm">
-              <div className="flex justify-between">
-                <dt>Subtotal</dt>
-                <dd>{formatBRL(cart.subtotal)}</dd>
-              </div>
-              <div className="flex justify-between text-green-700">
-                <dt>Discount</dt>
-                <dd>- {formatBRL(cart.discount)}</dd>
-              </div>
-              <div className="flex justify-between border-t border-slate-100 pt-2 text-base font-semibold">
-                <dt>Total (before shipping)</dt>
-                <dd>{formatBRL(cart.total)}</dd>
-              </div>
-            </dl>
-            <Link to="/checkout" className="mt-4 block">
-              <Button className="w-full">Checkout</Button>
-            </Link>
-          </Card>
+              <QuantityPill
+                value={item.quantity}
+                disabled={busy}
+                onChange={(next) => act(() => (next <= 0 ? removeItem(item.id) : updateQuantity(item.id, next)))}
+              />
+              <div className="w-[100px] text-right font-semibold">{formatBRL(item.subtotal)}</div>
+            </div>
+          ))}
+          <Link to="/" className="mt-5 text-sm text-forest hover:text-terra">
+            ← Continuar comprando
+          </Link>
         </div>
+
+        <aside className="flex max-w-[380px] flex-[1_1_300px] flex-col gap-3 rounded-2xl border border-line bg-paper p-6">
+          <div className="mb-1 text-lg font-semibold">Resumo do pedido</div>
+          <FreeShippingBar value={cart.total} />
+          <div className="mt-1.5 flex justify-between text-sm text-muted">
+            <span>Subtotal</span>
+            <span>{formatBRL(cart.subtotal)}</span>
+          </div>
+          {cart.discount > 0 && (
+            <div className="flex justify-between text-sm text-forest">
+              <span>Desconto{cart.couponCode ? ` (${cart.couponCode})` : ''}</span>
+              <span>− {formatBRL(cart.discount)}</span>
+            </div>
+          )}
+
+          <ShippingEstimate orderValue={cart.total} />
+
+          {cart.couponCode ? (
+            <div className="flex items-center justify-between rounded-[10px] bg-mint px-3 py-2.5 text-sm">
+              <span>
+                Cupom <strong>{cart.couponCode}</strong> aplicado
+              </span>
+              <button
+                onClick={() => act(() => removeCoupon())}
+                disabled={busy}
+                className="cursor-pointer text-[13px] text-terra hover:opacity-65"
+              >
+                Remover
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={submitCoupon} className="flex gap-2">
+              <input
+                value={couponCode}
+                onChange={(e) => setCouponCode(e.target.value)}
+                placeholder="Cupom de desconto"
+                aria-label="Cupom de desconto"
+                className="min-w-0 flex-1 rounded-[10px] border border-edge bg-cream px-3 py-2.5 outline-none focus:border-ink"
+              />
+              <button
+                type="submit"
+                disabled={busy || !couponCode.trim()}
+                className="cursor-pointer rounded-[10px] border border-ink px-3.5 transition-opacity hover:opacity-65 disabled:opacity-40"
+              >
+                Aplicar
+              </button>
+            </form>
+          )}
+
+          <div className="mt-1 flex justify-between border-t border-line pt-3.5 text-lg font-semibold">
+            <span>Total parcial</span>
+            <span>{formatBRL(cart.total)}</span>
+          </div>
+          <div className="-mt-1.5 text-right text-[13px] text-faint">O frete é calculado no pagamento.</div>
+          <Button variant="accent" className="mt-2" onClick={() => navigate('/checkout')}>
+            Ir para pagamento
+          </Button>
+        </aside>
       </div>
-    </>
+    </Container>
   )
 }

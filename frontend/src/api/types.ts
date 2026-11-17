@@ -78,6 +78,19 @@ export interface ShippingQuote {
   options: ShippingOption[]
 }
 
+export interface ShippingEstimate {
+  place: string
+  state: string
+  options: ShippingOption[]
+}
+
+export interface Me {
+  id: number
+  name: string
+  email: string
+  role: 'CUSTOMER' | 'ADMIN'
+}
+
 export interface CheckoutSummary {
   items: CartItem[]
   address: Address

@@ -3,11 +3,20 @@ import { Link, useParams } from 'react-router-dom'
 import { api, errorMessage } from '../api/client'
 import type { Order, OrderStatus } from '../api/types'
 import { useAuth } from '../auth/useAuth'
-import { Alert, Button, Card, Loading, PageTitle, StatusBadge } from '../components/ui'
+import ProductImage from '../components/ProductImage'
+import { Alert, Breadcrumb, Button, Card, Container, Loading, StatusBadge } from '../components/ui'
 import { useFetch } from '../hooks/useFetch'
-import { formatBRL, formatCep, formatDateTime, STATUS_LABEL, variationLabel } from '../lib/format'
+import {
+  formatBRL,
+  formatCep,
+  formatDateTime,
+  formatDays,
+  SHIPPING_LABEL,
+  STATUS_LABEL,
+  variationLabel,
+} from '../lib/format'
 
-const OPERATOR_ACTIONS: OrderStatus[] = ['PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELED']
+const ADMIN_ACTIONS: OrderStatus[] = ['PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELED']
 
 function AdminPanel({ orderId, onChanged }: { orderId: number; onChanged: () => void }) {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
@@ -18,9 +27,9 @@ function AdminPanel({ orderId, onChanged }: { orderId: number; onChanged: () => 
     setMessage(null)
     try {
       await api(`/api/admin/orders/${orderId}/status`, {
-        body: { status, note: `Set to ${status} by an administrator` },
+        body: { status, note: `Alterado para "${STATUS_LABEL[status]}" por um administrador` },
       })
-      setMessage({ type: 'success', text: `Status changed to ${STATUS_LABEL[status]}` })
+      setMessage({ type: 'success', text: `Status alterado para ${STATUS_LABEL[status]}` })
       onChanged()
     } catch (e) {
       setMessage({ type: 'error', text: errorMessage(e) })
@@ -30,16 +39,15 @@ function AdminPanel({ orderId, onChanged }: { orderId: number; onChanged: () => 
   }
 
   return (
-    <Card className="border-dashed border-amber-300 bg-amber-50">
-      <h2 className="mb-1 font-semibold text-amber-900">Admin: update order status</h2>
-      <p className="mb-3 text-xs text-amber-800">
-        Moves the order forward. Each change sends a status email to the customer.
-      </p>
+    <Card className="border-dashed border-terra bg-terra-soft">
+      <h2 className="mb-1 font-semibold">Administração: atualizar status</h2>
+      <p className="mb-3 text-xs text-muted">Cada mudança envia um e-mail para o cliente.</p>
       <div className="flex flex-wrap gap-2">
-        {OPERATOR_ACTIONS.map((status) => (
+        {ADMIN_ACTIONS.map((status) => (
           <Button
             key={status}
             variant={status === 'CANCELED' ? 'danger' : 'secondary'}
+            className="px-4 py-2 text-sm"
             disabled={busy}
             onClick={() => changeStatus(status)}
           >
@@ -64,7 +72,7 @@ export default function OrderDetailPage() {
   const [busy, setBusy] = useState(false)
 
   async function cancel() {
-    if (!window.confirm('Cancel this order? The payment will be refunded.')) return
+    if (!window.confirm('Cancelar este pedido? O pagamento será estornado.')) return
     setBusy(true)
     setCancelError(null)
     try {
@@ -80,12 +88,12 @@ export default function OrderDetailPage() {
   if (loading && !order) return <Loading />
   if (error && !order) {
     return (
-      <>
+      <Container width={1120}>
         <Alert type="error">{error}</Alert>
-        <Link to="/orders" className="mt-4 block text-sm text-indigo-600 hover:underline">
-          Back to orders
+        <Link to="/orders" className="mt-4 block text-sm text-forest hover:text-terra">
+          ← Voltar para meus pedidos
         </Link>
-      </>
+      </Container>
     )
   }
   if (!order) return null
@@ -94,38 +102,45 @@ export default function OrderDetailPage() {
   const a = order.shippingAddress
 
   return (
-    <>
-      <PageTitle aside={<StatusBadge status={order.status} />}>{order.number}</PageTitle>
-      <p className="-mt-4 mb-6 text-sm text-slate-500">Placed on {formatDateTime(order.createdAt)}</p>
+    <Container width={1120} className="pt-9">
+      <Breadcrumb items={[{ label: 'Meus pedidos', to: '/orders' }, { label: `Pedido #${order.id}` }]} />
+      <div className="mb-1 flex items-end justify-between gap-4">
+        <h1 className="font-serif text-[clamp(38px,5vw,52px)] leading-none font-normal">Pedido #{order.id}</h1>
+        <StatusBadge status={order.status} />
+      </div>
+      <p className="mb-7 text-sm text-faint">Feito em {formatDateTime(order.createdAt)}</p>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <div className="space-y-6">
+      <div className="flex flex-wrap items-start gap-8">
+        <div className="flex flex-[1_1_520px] flex-col gap-6">
           <Card>
-            <h2 className="mb-3 font-semibold text-slate-900">Items</h2>
-            <ul className="divide-y divide-slate-100 text-sm">
+            <h2 className="mb-3 font-semibold">Itens</h2>
+            <ul className="divide-y divide-line">
               {order.items.map((item) => (
-                <li key={item.sku} className="flex justify-between gap-3 py-2">
-                  <span>
+                <li key={item.sku} className="flex items-center gap-4 py-3 text-sm">
+                  <div className="h-16 w-[52px] flex-none overflow-hidden rounded-lg bg-sand-2">
+                    <ProductImage seed={item.sku.length} label={item.productName} />
+                  </div>
+                  <span className="flex-1">
                     {item.quantity}x {item.productName}
-                    <span className="block text-xs text-slate-500">
-                      {variationLabel(item.size, item.color)} · {item.sku} · {formatBRL(item.unitPrice)} each
+                    <span className="block text-xs text-faint">
+                      {variationLabel(item.size, item.color)} · {item.sku} · {formatBRL(item.unitPrice)} cada
                     </span>
                   </span>
-                  <span>{formatBRL(item.subtotal)}</span>
+                  <span className="font-medium">{formatBRL(item.subtotal)}</span>
                 </li>
               ))}
             </ul>
           </Card>
 
           <Card>
-            <h2 className="mb-4 font-semibold text-slate-900">Tracking</h2>
-            <ol className="space-y-4 border-l-2 border-slate-200 pl-5">
+            <h2 className="mb-5 font-semibold">Acompanhamento</h2>
+            <ol className="flex flex-col gap-5 border-l-2 border-line pl-6">
               {order.timeline.map((event, index) => (
                 <li key={`${event.status}-${index}`} className="relative">
-                  <span className="absolute -left-[27px] top-1 h-3 w-3 rounded-full bg-indigo-500 ring-4 ring-white" />
-                  <p className="text-sm font-medium text-slate-900">{STATUS_LABEL[event.status]}</p>
-                  <p className="text-xs text-slate-500">{formatDateTime(event.at)}</p>
-                  {event.note && <p className="mt-0.5 text-sm text-slate-600">{event.note}</p>}
+                  <span className="absolute top-1 -left-[31px] h-3 w-3 rounded-full bg-forest ring-4 ring-paper" />
+                  <p className="text-sm font-medium">{STATUS_LABEL[event.status]}</p>
+                  <p className="text-xs text-faint">{formatDateTime(event.at)}</p>
+                  {event.note && <p className="mt-0.5 text-sm text-muted">{event.note}</p>}
                 </li>
               ))}
             </ol>
@@ -134,58 +149,60 @@ export default function OrderDetailPage() {
           {isAdmin && <AdminPanel orderId={order.id} onChanged={reload} />}
         </div>
 
-        <div className="space-y-6">
+        <div className="flex max-w-[380px] flex-[1_1_300px] flex-col gap-6">
           <Card>
-            <dl className="space-y-1 text-sm">
-              <div className="flex justify-between">
+            <dl className="flex flex-col gap-1.5 text-sm">
+              <div className="flex justify-between text-muted">
                 <dt>Subtotal</dt>
                 <dd>{formatBRL(order.subtotal)}</dd>
               </div>
-              <div className="flex justify-between text-green-700">
-                <dt>Discount{order.couponCode ? ` (${order.couponCode})` : ''}</dt>
-                <dd>- {formatBRL(order.discount)}</dd>
+              {order.discount > 0 && (
+                <div className="flex justify-between text-forest">
+                  <dt>Desconto{order.couponCode ? ` (${order.couponCode})` : ''}</dt>
+                  <dd>− {formatBRL(order.discount)}</dd>
+                </div>
+              )}
+              <div className="flex justify-between text-muted">
+                <dt>Frete ({SHIPPING_LABEL[order.shippingMethod]})</dt>
+                <dd>{order.shippingPrice === 0 ? 'Grátis' : formatBRL(order.shippingPrice)}</dd>
               </div>
-              <div className="flex justify-between">
-                <dt>Shipping ({order.shippingMethod === 'ECONOMICO' ? 'Economy' : 'Express'})</dt>
-                <dd>{order.shippingPrice === 0 ? 'Free' : formatBRL(order.shippingPrice)}</dd>
-              </div>
-              <div className="flex justify-between border-t border-slate-100 pt-2 text-base font-semibold">
+              <div className="flex justify-between border-t border-line pt-3 text-lg font-semibold">
                 <dt>Total</dt>
                 <dd>{formatBRL(order.total)}</dd>
               </div>
             </dl>
           </Card>
 
-          <Card className="text-sm">
-            <h2 className="mb-2 font-semibold text-slate-900">Delivery</h2>
+          <Card className="text-sm leading-relaxed">
+            <h2 className="mb-2 font-semibold">Entrega</h2>
             <p>{a.recipient}</p>
             <p>
               {a.street}, {a.number}
-              {a.complement ? ` - ${a.complement}` : ''}
+              {a.complement ? ` · ${a.complement}` : ''}
             </p>
             <p>
               {a.neighborhood} · {a.city}/{a.state}
             </p>
             <p>CEP {formatCep(a.cep)}</p>
-            <p className="mt-2 text-slate-500">Estimated: {order.shippingDays} day(s) after dispatch</p>
+            <p className="mt-2 text-faint">Em até {formatDays(order.shippingDays)} após o envio</p>
           </Card>
 
           <Card className="text-sm">
-            <h2 className="mb-2 font-semibold text-slate-900">Payment</h2>
+            <h2 className="mb-2 font-semibold">Pagamento</h2>
             <p>
-              {order.payment.cardBrand} ending in {order.payment.cardLast4}
+              {order.payment.cardBrand} com final {order.payment.cardLast4}
             </p>
-            <p className="break-all text-xs text-slate-500">{order.payment.transactionId}</p>
+            <p className="text-xs break-all text-faint">{order.payment.transactionId}</p>
           </Card>
 
           {cancelError && <Alert type="error">{cancelError}</Alert>}
           {cancelable && (
-            <Button variant="danger" className="w-full" disabled={busy} onClick={cancel}>
-              {busy ? 'Canceling...' : 'Cancel order'}
+            <Button variant="danger" disabled={busy} onClick={cancel}>
+              {busy ? 'Cancelando...' : 'Cancelar pedido'}
             </Button>
           )}
         </div>
       </div>
-    </>
+    </Container>
   )
 }

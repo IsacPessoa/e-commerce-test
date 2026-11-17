@@ -1,7 +1,9 @@
-import { Navigate, Outlet } from 'react-router-dom'
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 
 export default function RequireAuth() {
   const { token } = useAuth()
-  return token ? <Outlet /> : <Navigate to="/login" replace />
+  const location = useLocation()
+
+  return token ? <Outlet /> : <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />
 }
