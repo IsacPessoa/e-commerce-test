@@ -12,6 +12,8 @@ public interface ProductVariationRepository extends JpaRepository<ProductVariati
 
     Optional<ProductVariation> findBySku(String sku);
 
+    boolean existsBySku(String sku);
+
     @Modifying(flushAutomatically = true)
     @Query("update ProductVariation v set v.stockQuantity = v.stockQuantity - :quantity "
             + "where v.id = :id and v.stockQuantity >= :quantity")
@@ -21,4 +23,6 @@ public interface ProductVariationRepository extends JpaRepository<ProductVariati
     @Query("update ProductVariation v set v.stockQuantity = v.stockQuantity + :quantity where v.id = :id")
     int incrementStock(@Param("id") Long id, @Param("quantity") int quantity);
 
+    @Query("select v.stockQuantity from ProductVariation v where v.id = :id")
+    Optional<Integer> findStockById(@Param("id") Long id);
 }

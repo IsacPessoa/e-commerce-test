@@ -20,12 +20,12 @@ public class ProductController {
     @GetMapping
     public List<ProductResponse> getAll() {
         return productService.getAllProducts().stream()
-                .map(ProductResponse::from)
+                .map(ProductResponse::fromPublic)
                 .toList();
     }
 
     @GetMapping("/{id}")
     public ProductResponse getById(@PathVariable Long id) {
-        return ProductResponse.from(productService.getProductById(id));
+        return ProductResponse.fromPublic(productService.getProductById(id));
     }
 }

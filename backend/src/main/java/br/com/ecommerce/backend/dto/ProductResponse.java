@@ -18,10 +18,17 @@ public record ProductResponse(
 ) {
 
     public static ProductResponse from(Product product) {
+        return build(product, false);
+    }
+
+    public static ProductResponse fromPublic(Product product) {
+        return build(product, true);
+    }
+
+    private static ProductResponse build(Product product, boolean onlyActiveVariations) {
         List<ProductVariationResponse> variations = product.getVariations().stream()
-                .map(v -> new ProductVariationResponse(
-                        v.getId(), v.getSku(), v.getSize(), v.getColor(),
-                        v.getPrice(), v.getStockQuantity(), v.getActive()))
+                .filter(v -> !onlyActiveVariations || Boolean.TRUE.equals(v.getActive()))
+                .map(ProductVariationResponse::from)
                 .toList();
 
         return new ProductResponse(

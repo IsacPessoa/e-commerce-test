@@ -2,9 +2,11 @@ package br.com.ecommerce.backend.controller;
 
 import br.com.ecommerce.backend.dto.OrderResponse;
 import br.com.ecommerce.backend.dto.UpdateOrderStatusRequest;
+import br.com.ecommerce.backend.entity.User;
 import br.com.ecommerce.backend.service.OrderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -19,8 +21,9 @@ public class AdminOrderController {
     private final OrderService orderService;
 
     @PostMapping("/{id}/status")
-    public OrderResponse updateStatus(@PathVariable Long id,
+    public OrderResponse updateStatus(@AuthenticationPrincipal User admin,
+                                      @PathVariable Long id,
                                       @Valid @RequestBody UpdateOrderStatusRequest request) {
-        return OrderResponse.from(orderService.updateStatus(id, request.status(), request.note()));
+        return OrderResponse.from(orderService.updateStatus(admin, id, request.status(), request.note()));
     }
 }

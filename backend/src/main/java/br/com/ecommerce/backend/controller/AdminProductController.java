@@ -1,50 +1,68 @@
 package br.com.ecommerce.backend.controller;
 
 import br.com.ecommerce.backend.dto.CreateProductRequest;
+import br.com.ecommerce.backend.dto.CreateProductVariationRequest;
 import br.com.ecommerce.backend.dto.ProductResponse;
-import br.com.ecommerce.backend.entity.Product;
-import br.com.ecommerce.backend.entity.ProductVariation;
-import br.com.ecommerce.backend.service.ProductService;
+import br.com.ecommerce.backend.dto.ProductVariationResponse;
+import br.com.ecommerce.backend.dto.SetActiveRequest;
+import br.com.ecommerce.backend.dto.UpdateProductRequest;
+import br.com.ecommerce.backend.entity.User;
+import br.com.ecommerce.backend.service.CatalogAdminService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.LocalDateTime;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/admin/products")
 @RequiredArgsConstructor
 public class AdminProductController {
 
-    private final ProductService productService;
+    private final CatalogAdminService catalogAdminService;
+
+    @GetMapping
+    public List<ProductResponse> list() {
+        return catalogAdminService.list().stream().map(ProductResponse::from).toList();
+    }
+
+    @GetMapping("/{id}")
+    public ProductResponse get(@PathVariable Long id) {
+        return ProductResponse.from(catalogAdminService.get(id));
+    }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ProductResponse create(@Valid @RequestBody CreateProductRequest request) {
-        Product product = new Product();
-        product.setName(request.name());
-        product.setDescription(request.description());
-        product.setCategory(request.category());
-        product.setBasePrice(request.basePrice());
-        product.setActive(true);
-        product.setCreatedAt(LocalDateTime.now());
+    public ProductResponse create(@AuthenticationPrincipal User admin,
+                                  @Valid @RequestBody CreateProductRequest request) {
+        return ProductResponse.from(catalogAdminService.create(request, admin));
+    }
 
-        request.variations().forEach(v -> {
-            ProductVariation variation = new ProductVariation();
-            variation.setSku(v.sku());
-            variation.setSize(v.size());
-            variation.setColor(v.color());
-            variation.setPrice(v.price());
-            variation.setStockQuantity(v.stockQuantity());
-            variation.setActive(true);
-            product.addVariation(variation);
-        });
+    @PutMapping("/{id}")
+    public ProductResponse update(@PathVariable Long id, @Valid @RequestBody UpdateProductRequest request) {
+        return ProductResponse.from(catalogAdminService.update(id, request));
+    }
 
-        return ProductResponse.from(productService.create(product));
+    @PatchMapping("/{id}/active")
+    public ProductResponse setActive(@PathVariable Long id, @Valid @RequestBody SetActiveRequest request) {
+        return ProductResponse.from(catalogAdminService.setActive(id, request.active()));
+    }
+
+    @PostMapping("/{id}/variations")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ProductVariationResponse addVariation(@AuthenticationPrincipal User admin,
+                                                 @PathVariable Long id,
+                                                 @Valid @RequestBody CreateProductVariationRequest request) {
+        return ProductVariationResponse.from(catalogAdminService.addVariation(id, request, admin));
     }
 }
