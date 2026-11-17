@@ -78,6 +78,21 @@ class PaymentServiceTest {
     }
 
     @Test
+    void refundReturnsARefundId() {
+        String refundId = paymentService.refund("fake_123", AMOUNT);
+
+        assertThat(refundId).startsWith("fake_refund_");
+    }
+
+    @Test
+    void refundRejectsMissingTransactionOrAmount() {
+        assertThatThrownBy(() -> paymentService.refund("", AMOUNT))
+                .isInstanceOf(InvalidPaymentException.class);
+        assertThatThrownBy(() -> paymentService.refund("fake_123", BigDecimal.ZERO))
+                .isInstanceOf(InvalidPaymentException.class);
+    }
+
+    @Test
     void resultNeverContainsTheFullCardNumber() {
         PaymentResult result = paymentService.charge(AMOUNT, card("4242424242424242", "12/99"));
 

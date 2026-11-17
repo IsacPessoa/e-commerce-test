@@ -8,6 +8,8 @@ public interface PaymentGateway {
 
     Charge charge(BigDecimal amount, String cardNumber);
 
+    String refund(String transactionId, BigDecimal amount);
+
     record Charge(PaymentStatus status, String transactionId, String declineReason) {
     }
 }

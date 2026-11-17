@@ -119,6 +119,15 @@ public class GlobalExceptionHandler {
         ));
     }
 
+    @ExceptionHandler(InvalidStatusTransitionException.class)
+    public ResponseEntity<Map<String, Object>> handleInvalidTransition(InvalidStatusTransitionException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                "timestamp", LocalDateTime.now(),
+                "status", HttpStatus.CONFLICT.value(),
+                "message", ex.getMessage()
+        ));
+    }
+
     @ExceptionHandler(PaymentDeclinedException.class)
     public ResponseEntity<Map<String, Object>> handlePaymentDeclined(PaymentDeclinedException ex) {
         return ResponseEntity.status(HttpStatus.PAYMENT_REQUIRED).body(Map.of(

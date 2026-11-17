@@ -41,6 +41,13 @@ public class PaymentService {
                 charge.declineReason());
     }
 
+    public String refund(String transactionId, BigDecimal amount) {
+        if (transactionId == null || transactionId.isBlank() || amount == null || amount.signum() <= 0) {
+            throw new InvalidPaymentException("A refund needs a transaction and a positive amount");
+        }
+        return paymentGateway.refund(transactionId, amount);
+    }
+
     private boolean passesLuhn(String number) {
         int sum = 0;
         boolean doubleDigit = false;

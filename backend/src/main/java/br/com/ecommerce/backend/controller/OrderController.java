@@ -42,4 +42,9 @@ public class OrderController {
     public OrderResponse get(@AuthenticationPrincipal User user, @PathVariable Long id) {
         return OrderResponse.from(orderService.findOwned(user, id));
     }
+
+    @PostMapping("/{id}/cancel")
+    public OrderResponse cancel(@AuthenticationPrincipal User user, @PathVariable Long id) {
+        return OrderResponse.from(orderService.cancel(user, id));
+    }
 }

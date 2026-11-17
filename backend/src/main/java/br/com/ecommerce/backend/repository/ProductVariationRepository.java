@@ -17,4 +17,8 @@ public interface ProductVariationRepository extends JpaRepository<ProductVariati
             + "where v.id = :id and v.stockQuantity >= :quantity")
     int decrementStock(@Param("id") Long id, @Param("quantity") int quantity);
 
+    @Modifying(flushAutomatically = true)
+    @Query("update ProductVariation v set v.stockQuantity = v.stockQuantity + :quantity where v.id = :id")
+    int incrementStock(@Param("id") Long id, @Param("quantity") int quantity);
+
 }

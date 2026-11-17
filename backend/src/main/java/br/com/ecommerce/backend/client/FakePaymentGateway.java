@@ -27,4 +27,9 @@ public class FakePaymentGateway implements PaymentGateway {
 
         return new Charge(PaymentStatus.APPROVED, transactionId, null);
     }
+
+    @Override
+    public String refund(String transactionId, BigDecimal amount) {
+        return "fake_refund_" + UUID.randomUUID();
+    }
 }

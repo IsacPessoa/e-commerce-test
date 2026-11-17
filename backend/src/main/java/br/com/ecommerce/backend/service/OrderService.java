@@ -14,6 +14,7 @@ import br.com.ecommerce.backend.entity.ShippingAddress;
 import br.com.ecommerce.backend.entity.User;
 import br.com.ecommerce.backend.exception.InsufficientStockException;
 import br.com.ecommerce.backend.exception.InvalidCouponException;
+import br.com.ecommerce.backend.exception.InvalidStatusTransitionException;
 import br.com.ecommerce.backend.exception.PaymentDeclinedException;
 import br.com.ecommerce.backend.exception.ResourceNotFoundException;
 import br.com.ecommerce.backend.repository.CouponRepository;
@@ -69,6 +70,44 @@ public class OrderService {
     public Order findOwned(User user, Long id) {
         return orderRepository.findByIdAndUserId(id, user.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
+    }
+
+    @Transactional
+    public Order cancel(User user, Long id) {
+        Order order = orderRepository.findByIdAndUserIdForUpdate(id, user.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
+
+        cancelOrder(order, "Canceled by customer");
+        return order;
+    }
+
+    private void changeStatus(Order order, OrderStatus target, String note) {
+        if (!order.getStatus().canTransitionTo(target)) {
+            throw new InvalidStatusTransitionException(order.getStatus(), target);
+        }
+
+        order.setStatus(target);
+        order.setUpdatedAt(LocalDateTime.now());
+        order.addHistory(target, note);
+    }
+
+    private void cancelOrder(Order order, String reason) {
+        if (!order.getStatus().canTransitionTo(OrderStatus.CANCELED)) {
+            throw new InvalidStatusTransitionException(order.getStatus(), OrderStatus.CANCELED);
+        }
+
+        order.getItems().stream()
+                .sorted(Comparator.comparing(item -> item.getProductVariation().getId()))
+                .forEach(item -> productVariationRepository.incrementStock(
+                        item.getProductVariation().getId(), item.getQuantity()));
+
+        if (order.getCouponCode() != null) {
+            couponRepository.releaseUse(order.getCouponCode());
+        }
+
+        String refundId = paymentService.refund(order.getPaymentTransactionId(), order.getTotal());
+
+        changeStatus(order, OrderStatus.CANCELED, reason + ". Refund issued (" + refundId + ")");
     }
 
     private void reserveStock(Cart cart) {
