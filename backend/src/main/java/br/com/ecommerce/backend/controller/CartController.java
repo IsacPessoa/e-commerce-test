@@ -6,7 +6,6 @@ import br.com.ecommerce.backend.dto.CartItemResponse;
 import br.com.ecommerce.backend.dto.CartResponse;
 import br.com.ecommerce.backend.dto.UpdateCartItemRequest;
 import br.com.ecommerce.backend.entity.Cart;
-import br.com.ecommerce.backend.entity.ProductVariation;
 import br.com.ecommerce.backend.entity.User;
 import br.com.ecommerce.backend.service.CartService;
 import jakarta.validation.Valid;
@@ -65,21 +64,7 @@ public class CartController {
 
     private CartResponse toResponse(Cart cart) {
         List<CartItemResponse> items = cart.getItems().stream()
-                .map(item -> {
-                    ProductVariation variation = item.getProductVariation();
-                    BigDecimal subtotal = variation.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
-
-                    return new CartItemResponse(
-                            item.getId(),
-                            variation.getId(),
-                            variation.getProduct().getName(),
-                            variation.getSku(),
-                            variation.getSize(),
-                            variation.getColor(),
-                            variation.getPrice(),
-                            item.getQuantity(),
-                            subtotal);
-                })
+                .map(CartItemResponse::from)
                 .toList();
 
         BigDecimal subtotal = cart.calculateSubtotal();

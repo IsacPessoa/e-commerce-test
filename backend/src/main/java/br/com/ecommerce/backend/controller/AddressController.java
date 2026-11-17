@@ -46,7 +46,6 @@ public class AddressController {
     }
 
     private AddressResponse toResponse(Address a) {
-        return new AddressResponse(a.getId(), a.getLabel(), a.getRecipient(), a.getCep(), a.getStreet(),
-                a.getNumber(), a.getComplement(), a.getNeighborhood(), a.getCity(), a.getState());
+        return AddressResponse.from(a);
     }
 }
