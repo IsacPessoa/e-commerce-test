@@ -1,6 +1,7 @@
 package br.com.ecommerce.backend.controller;
 
 import br.com.ecommerce.backend.dto.AddCartItemRequest;
+import br.com.ecommerce.backend.dto.ApplyCouponRequest;
 import br.com.ecommerce.backend.dto.CartItemResponse;
 import br.com.ecommerce.backend.dto.CartResponse;
 import br.com.ecommerce.backend.dto.UpdateCartItemRequest;
@@ -51,6 +52,17 @@ public class CartController {
         return toResponse(cartService.clear(user));
     }
 
+    @PostMapping("/coupon")
+    public CartResponse applyCoupon(@AuthenticationPrincipal User user,
+                                    @Valid @RequestBody ApplyCouponRequest request) {
+        return toResponse(cartService.applyCoupon(user, request.code()));
+    }
+
+    @DeleteMapping("/coupon")
+    public CartResponse removeCoupon(@AuthenticationPrincipal User user) {
+        return toResponse(cartService.removeCoupon(user));
+    }
+
     private CartResponse toResponse(Cart cart) {
         List<CartItemResponse> items = cart.getItems().stream()
                 .map(item -> {
@@ -70,10 +82,10 @@ public class CartController {
                 })
                 .toList();
 
-        BigDecimal total = items.stream()
-                .map(CartItemResponse::subtotal)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal subtotal = cart.calculateSubtotal();
+        BigDecimal discount = cart.calculateDiscount();
+        String couponCode = cart.getCoupon() == null ? null : cart.getCoupon().getCode();
 
-        return new CartResponse(cart.getId(), items, total);
+        return new CartResponse(cart.getId(), items, subtotal, discount, subtotal.subtract(discount), couponCode);
     }
 }

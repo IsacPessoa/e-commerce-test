@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +27,10 @@ public class Cart {
     @JoinColumn(name = "user_id")
     private User user;
 
+    @ManyToOne
+    @JoinColumn(name = "coupon_id")
+    private Coupon coupon;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
@@ -38,5 +43,22 @@ public class Cart {
     public void addItem(CartItem item) {
         items.add(item);
         item.setCart(this);
+    }
+
+    public BigDecimal calculateSubtotal() {
+        return items.stream()
+                .map(i -> i.getProductVariation().getPrice().multiply(BigDecimal.valueOf(i.getQuantity())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    public BigDecimal calculateDiscount() {
+        if (coupon == null) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal subtotal = calculateSubtotal();
+        if (coupon.validationError(subtotal).isPresent()) {
+            return BigDecimal.ZERO;
+        }
+        return coupon.calculateDiscount(subtotal);
     }
 }

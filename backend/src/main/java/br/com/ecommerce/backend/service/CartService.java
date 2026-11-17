@@ -2,11 +2,14 @@ package br.com.ecommerce.backend.service;
 
 import br.com.ecommerce.backend.entity.Cart;
 import br.com.ecommerce.backend.entity.CartItem;
+import br.com.ecommerce.backend.entity.Coupon;
 import br.com.ecommerce.backend.entity.ProductVariation;
 import br.com.ecommerce.backend.entity.User;
 import br.com.ecommerce.backend.exception.InsufficientStockException;
+import br.com.ecommerce.backend.exception.InvalidCouponException;
 import br.com.ecommerce.backend.exception.ResourceNotFoundException;
 import br.com.ecommerce.backend.repository.CartRepository;
+import br.com.ecommerce.backend.repository.CouponRepository;
 import br.com.ecommerce.backend.repository.ProductVariationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,10 +23,13 @@ public class CartService {
 
     private final CartRepository cartRepository;
     private final ProductVariationRepository productVariationRepository;
+    private final CouponRepository couponRepository;
 
     @Transactional
     public Cart getCart(User user) {
-        return getOrCreateCart(user);
+        Cart cart = getOrCreateCart(user);
+        dropCouponIfInvalid(cart);
+        return cart;
     }
 
     @Transactional
@@ -87,9 +93,45 @@ public class CartService {
         return save(cart);
     }
 
+    @Transactional
+    public Cart applyCoupon(User user, String code) {
+        String normalizedCode = code.trim().toUpperCase();
+
+        Coupon coupon = couponRepository.findByCode(normalizedCode)
+                .orElseThrow(() -> new ResourceNotFoundException("Coupon not found: " + normalizedCode));
+
+        Cart cart = getOrCreateCart(user);
+
+        coupon.validationError(cart.calculateSubtotal())
+                .ifPresent(reason -> {
+                    throw new InvalidCouponException(reason);
+                });
+
+        cart.setCoupon(coupon);
+
+        return save(cart);
+    }
+
+    @Transactional
+    public Cart removeCoupon(User user) {
+        Cart cart = getOrCreateCart(user);
+
+        cart.setCoupon(null);
+
+        return save(cart);
+    }
+
     private Cart save(Cart cart) {
+        dropCouponIfInvalid(cart);
         cart.setUpdatedAt(LocalDateTime.now());
         return cartRepository.save(cart);
+    }
+
+    private void dropCouponIfInvalid(Cart cart) {
+        if (cart.getCoupon() != null
+                && cart.getCoupon().validationError(cart.calculateSubtotal()).isPresent()) {
+            cart.setCoupon(null);
+        }
     }
 
     private Cart getOrCreateCart(User user) {
