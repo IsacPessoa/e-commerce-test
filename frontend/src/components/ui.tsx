@@ -105,15 +105,20 @@ export function Button({ variant = 'primary', size = 'md', className = '', type 
   )
 }
 
-type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode }
+type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
+  label: string
+  hint?: ReactNode
+  /** Extra classes for the <input> itself (className goes on the wrapping label). */
+  inputClassName?: string
+}
 
-export function Field({ label, hint, className = '', ...props }: FieldProps) {
+export function Field({ label, hint, className = '', inputClassName = '', ...props }: FieldProps) {
   return (
     <label className={`flex min-w-0 flex-col gap-1.5 text-[13px] text-muted ${className}`}>
       {label}
       <input
         {...props}
-        className="min-w-0 rounded-[10px] border border-edge bg-paper px-3 py-3 text-[15px] text-ink transition-colors outline-none focus:border-ink"
+        className={`min-w-0 rounded-[10px] border border-edge bg-paper px-3 py-3 text-[15px] text-ink transition-colors outline-none focus:border-ink disabled:bg-sand/60 disabled:text-muted ${inputClassName}`}
       />
       {hint && <span className="text-xs text-faint">{hint}</span>}
     </label>

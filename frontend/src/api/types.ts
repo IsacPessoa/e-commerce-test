@@ -206,3 +206,21 @@ export interface AdminOrderDetail {
   customerName: string
   customerEmail: string
 }
+
+export type DiscountType = 'PERCENTAGE' | 'FIXED'
+export type CouponStatus = 'ACTIVE' | 'INACTIVE' | 'SCHEDULED' | 'EXPIRED' | 'EXHAUSTED'
+
+export interface Coupon {
+  id: number
+  code: string
+  discountType: DiscountType
+  discountValue: number
+  minOrderValue: number
+  startsAt: string | null
+  expiresAt: string | null
+  maxUses: number | null
+  usedCount: number
+  active: boolean
+  status: CouponStatus
+  createdAt: string
+}

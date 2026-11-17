@@ -1,4 +1,4 @@
-import type { StockReason, OrderStatus, ShippingMethod } from '../api/types'
+import type { Coupon, CouponStatus, OrderStatus, ShippingMethod, StockReason } from '../api/types'
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 
@@ -52,3 +52,14 @@ export const STOCK_REASON_LABEL: Record<StockReason, string> = {
   SALE: 'Venda',
   CANCELLATION: 'Cancelamento',
 }
+
+export const COUPON_STATUS_LABEL: Record<CouponStatus, string> = {
+  ACTIVE: 'Ativo',
+  INACTIVE: 'Inativo',
+  SCHEDULED: 'Agendado',
+  EXPIRED: 'Expirado',
+  EXHAUSTED: 'Esgotado',
+}
+
+export const formatDiscount = (coupon: Pick<Coupon, 'discountType' | 'discountValue'>) =>
+  coupon.discountType === 'PERCENTAGE' ? `${coupon.discountValue}%` : formatBRL(coupon.discountValue)

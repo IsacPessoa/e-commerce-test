@@ -3,6 +3,8 @@ import RequireAdmin from './components/RequireAdmin'
 import RequireAuth from './components/RequireAuth'
 import StoreLayout from './components/StoreLayout'
 import { Container, EmptyState } from './components/ui'
+import AdminCouponPage from './pages/admin/AdminCouponPage'
+import AdminCouponsPage from './pages/admin/AdminCouponsPage'
 import AdminLayout from './pages/admin/AdminLayout'
 import AdminOrderPage from './pages/admin/AdminOrderPage'
 import AdminOrdersPage from './pages/admin/AdminOrdersPage'
@@ -64,6 +66,9 @@ export default function App() {
             <Route path="products/:id" element={<AdminProductPage />} />
             <Route path="orders" element={<AdminOrdersPage />} />
             <Route path="orders/:id" element={<AdminOrderPage />} />
+            <Route path="coupons" element={<AdminCouponsPage />} />
+            <Route path="coupons/new" element={<AdminCouponPage />} />
+            <Route path="coupons/:id" element={<AdminCouponPage />} />
           </Route>
         </Route>
 

@@ -40,7 +40,8 @@ Legenda de esforço: **P** (pequeno, até meio dia), **M** (médio, 1 a 2 dias),
   - **Estoque**: painel por variação com reposição, perda e correção (sempre como movimentação no ledger) e o histórico com autor, observação e link para o pedido.
   - **Fotos**: envio (várias de uma vez, texto alternativo opcional), reordenar (a primeira é a principal) e remover.
   - **Pedidos**: lista de **todos** os pedidos com filtro por status e paginação (`GET /api/admin/orders`), detalhe com cliente, itens, entrega, pagamento e linha do tempo (`GET /api/admin/orders/{id}`), e mudança de status com observação (só mostra as transições válidas). Substitui o painel antigo dentro do pedido.
-- **Falta**: CRUD de **cupons**, **promoções** (item 2), **categorias** como entidade (item 12), **código de rastreio** na ação de enviar (item 9), busca e ordenação no servidor na lista de produtos (hoje filtra no navegador), paginação da lista de produtos, e papéis além de ADMIN/CUSTOMER.
+- **Cupons (feito)**: aba **Cupons** no `/admin` (`/api/admin/coupons`): lista com status calculado no servidor (ativo, inativo, agendado, expirado, esgotado), criar, editar (tipo, valor, pedido mínimo, janela de validade, limite de usos), ativar/desativar e excluir. Regras: o **código não muda** (o pedido guarda o código como texto e o cancelamento devolve o uso por ele), só se **exclui** cupom que não está em nenhum pedido que ainda conta (senão desativa), e a edição nunca escreve o contador de usos (`@DynamicUpdate`), para não apagar compras simultâneas.
+- **Falta**: cupom **por cliente** ("uma vez por pessoa", item 16), cupom restrito a produto ou categoria, **promoções** (item 2), **categorias** como entidade (item 12), **código de rastreio** na ação de enviar (item 9), busca e ordenação no servidor na lista de produtos (hoje filtra no navegador), paginação da lista de produtos, e papéis além de ADMIN/CUSTOMER.
 
 ## Prioridade média
 
