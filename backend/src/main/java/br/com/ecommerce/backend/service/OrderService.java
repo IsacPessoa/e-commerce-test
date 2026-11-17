@@ -15,6 +15,7 @@ import br.com.ecommerce.backend.entity.User;
 import br.com.ecommerce.backend.exception.InsufficientStockException;
 import br.com.ecommerce.backend.exception.InvalidCouponException;
 import br.com.ecommerce.backend.exception.PaymentDeclinedException;
+import br.com.ecommerce.backend.exception.ResourceNotFoundException;
 import br.com.ecommerce.backend.repository.CouponRepository;
 import br.com.ecommerce.backend.repository.OrderRepository;
 import br.com.ecommerce.backend.repository.ProductVariationRepository;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Comparator;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -56,6 +58,17 @@ public class OrderService {
         cart.setUpdatedAt(LocalDateTime.now());
 
         return orderRepository.save(order);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Order> list(User user) {
+        return orderRepository.findByUserIdOrderByCreatedAtDescIdDesc(user.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public Order findOwned(User user, Long id) {
+        return orderRepository.findByIdAndUserId(id, user.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
     }
 
     private void reserveStock(Cart cart) {
