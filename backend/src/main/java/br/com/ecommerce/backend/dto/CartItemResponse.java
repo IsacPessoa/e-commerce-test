@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 
 public record CartItemResponse(
         Long id,
+        Long productId,
         Long productVariationId,
         String productName,
         String sku,
@@ -14,7 +15,8 @@ public record CartItemResponse(
         String color,
         BigDecimal unitPrice,
         Integer quantity,
-        BigDecimal subtotal
+        BigDecimal subtotal,
+        String imageUrl
 ) {
 
     public static CartItemResponse from(CartItem item) {
@@ -22,6 +24,7 @@ public record CartItemResponse(
 
         return new CartItemResponse(
                 item.getId(),
+                variation.getProduct().getId(),
                 variation.getId(),
                 variation.getProduct().getName(),
                 variation.getSku(),
@@ -29,6 +32,7 @@ public record CartItemResponse(
                 variation.getColor(),
                 variation.getPrice(),
                 item.getQuantity(),
-                variation.getPrice().multiply(BigDecimal.valueOf(item.getQuantity())));
+                variation.getPrice().multiply(BigDecimal.valueOf(item.getQuantity())),
+                ImageResponse.urlOf(variation.getProduct().getMainImage()));
     }
 }

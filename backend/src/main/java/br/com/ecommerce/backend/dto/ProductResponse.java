@@ -14,7 +14,8 @@ public record ProductResponse(
         BigDecimal basePrice,
         Boolean active,
         LocalDateTime createdAt,
-        List<ProductVariationResponse> variations
+        List<ProductVariationResponse> variations,
+        List<ImageResponse> images
 ) {
 
     public static ProductResponse from(Product product) {
@@ -33,6 +34,7 @@ public record ProductResponse(
 
         return new ProductResponse(
                 product.getId(), product.getName(), product.getDescription(), product.getCategory(),
-                product.getBasePrice(), product.getActive(), product.getCreatedAt(), variations);
+                product.getBasePrice(), product.getActive(), product.getCreatedAt(), variations,
+                product.getImages().stream().map(ImageResponse::from).toList());
     }
 }

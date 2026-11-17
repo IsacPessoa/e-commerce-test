@@ -25,11 +25,18 @@ spring:
           timeout: 5000
           writetimeout: 5000
 
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
   web:
     error:
       include-stacktrace: never
 
 app:
+  storage:
+    local-dir: uploads
   admin:
     email: admin@shop.local
     password: admin12345

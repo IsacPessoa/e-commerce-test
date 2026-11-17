@@ -1,7 +1,9 @@
 package br.com.ecommerce.backend.dto;
 
 import br.com.ecommerce.backend.entity.Order;
+import br.com.ecommerce.backend.entity.OrderItem;
 import br.com.ecommerce.backend.entity.OrderStatus;
+import br.com.ecommerce.backend.entity.Product;
 import br.com.ecommerce.backend.entity.ShippingAddress;
 import br.com.ecommerce.backend.entity.ShippingMethod;
 
@@ -27,8 +29,8 @@ public record OrderResponse(
         List<Event> timeline
 ) {
 
-    public record Item(String productName, String sku, String size, String color,
-                       BigDecimal unitPrice, Integer quantity, BigDecimal subtotal) {
+    public record Item(Long productId, String productName, String sku, String size, String color,
+                       BigDecimal unitPrice, Integer quantity, BigDecimal subtotal, String imageUrl) {
     }
 
     public record DeliveryAddress(String recipient, String cep, String street, String number,
@@ -41,11 +43,20 @@ public record OrderResponse(
     public record Event(OrderStatus status, String note, LocalDateTime at) {
     }
 
+    /** The order keeps its own snapshot of name/price; the photo is looked up live from the product. */
+    private static Item toItem(OrderItem i) {
+        Product product = i.getProductVariation() == null ? null : i.getProductVariation().getProduct();
+        return new Item(
+                product == null ? null : product.getId(),
+                i.getProductName(), i.getSku(), i.getSize(), i.getColor(),
+                i.getUnitPrice(), i.getQuantity(),
+                i.getUnitPrice().multiply(BigDecimal.valueOf(i.getQuantity())),
+                product == null ? null : ImageResponse.urlOf(product.getMainImage()));
+    }
+
     public static OrderResponse from(Order order) {
         List<Item> items = order.getItems().stream()
-                .map(i -> new Item(i.getProductName(), i.getSku(), i.getSize(), i.getColor(),
-                        i.getUnitPrice(), i.getQuantity(),
-                        i.getUnitPrice().multiply(BigDecimal.valueOf(i.getQuantity()))))
+                .map(OrderResponse::toItem)
                 .toList();
 
         ShippingAddress a = order.getShippingAddress();

@@ -2,6 +2,7 @@ package br.com.ecommerce.backend.entity;
 
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
+import org.hibernate.annotations.BatchSize;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -40,9 +41,19 @@ public class Product {
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ProductVariation> variations = new ArrayList<>();
 
+    @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("position ASC, id ASC")
+    @BatchSize(size = 100)
+    private List<ProductImage> images = new ArrayList<>();
+
 
     public void addVariation(ProductVariation variation) {
         variations.add(variation);
         variation.setProduct(this);
+    }
+
+    /** Main photo (first by position), or null when the product has none. */
+    public ProductImage getMainImage() {
+        return images.isEmpty() ? null : images.get(0);
     }
 }
