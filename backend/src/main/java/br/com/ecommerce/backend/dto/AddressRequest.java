@@ -12,6 +12,8 @@ public record AddressRequest(
         String complement,
         @NotBlank String neighborhood,
         @NotBlank String city,
-        @NotBlank @Pattern(regexp = "^[A-Za-z]{2}$", message = "must be a 2-letter state code") String state
+        @NotBlank @Pattern(
+                regexp = "(?i)^(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$",
+                message = "must be a valid Brazilian state code (e.g. SP)") String state
 ) {
 }
