@@ -28,6 +28,13 @@ public class Order {
     @JoinColumn(name = "user_id")
     private User user;
 
+    /** Contact of a visitor (no account); null when the order belongs to a user. */
+    @Column(name = "guest_name")
+    private String guestName;
+
+    @Column(name = "guest_email")
+    private String guestEmail;
+
     @Enumerated(EnumType.STRING)
     private OrderStatus status;
 
@@ -75,6 +82,19 @@ public class Order {
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("createdAt ASC, id ASC")
     private List<OrderStatusHistory> history = new ArrayList<>();
+
+    public boolean isGuest() {
+        return user == null;
+    }
+
+    /** Who to write to: the account holder, or the visitor's typed e-mail. */
+    public String contactEmail() {
+        return user != null ? user.getEmail() : guestEmail;
+    }
+
+    public String contactName() {
+        return user != null ? user.getName() : guestName;
+    }
 
     public void addItem(OrderItem item) {
         items.add(item);

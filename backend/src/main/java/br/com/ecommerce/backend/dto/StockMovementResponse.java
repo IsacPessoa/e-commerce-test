@@ -17,6 +17,14 @@ public record StockMovementResponse(
         LocalDateTime createdAt
 ) {
 
+    private static String actorOf(StockMovement m) {
+        if (m.getCreatedBy() != null) {
+            return m.getCreatedBy().getEmail();
+        }
+        // A sale or cancellation by a visitor has no user behind it.
+        return m.getOrder() != null && m.getOrder().isGuest() ? "visitante" : "system";
+    }
+
     public static StockMovementResponse from(StockMovement m) {
         return new StockMovementResponse(
                 m.getId(),
@@ -26,7 +34,7 @@ public record StockMovementResponse(
                 m.getReason(),
                 m.getNote(),
                 m.getOrder() == null ? null : m.getOrder().getId(),
-                m.getCreatedBy() == null ? "system" : m.getCreatedBy().getEmail(),
+                actorOf(m),
                 m.getCreatedAt());
     }
 }

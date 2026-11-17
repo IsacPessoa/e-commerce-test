@@ -4,8 +4,14 @@ import br.com.ecommerce.backend.entity.ShippingMethod;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 
+/**
+ * A logged-in customer sends {@code addressId} (a saved address). A visitor sends {@code address} and
+ * {@code guest} instead, since nothing is saved for them. The service checks which of the two is required.
+ */
 public record PlaceOrderRequest(
-        @NotNull Long addressId,
+        Long addressId,
+        @Valid AddressRequest address,
+        @Valid GuestContact guest,
         @NotNull ShippingMethod shippingMethod,
         @NotNull @Valid PaymentRequest payment
 ) {

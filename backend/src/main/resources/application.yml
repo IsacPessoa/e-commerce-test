@@ -35,6 +35,11 @@ spring:
       include-stacktrace: never
 
 app:
+  frontend-url: http://localhost:5173
+  guest:
+    # Signs the links that let a visitor follow their order. Dev-only value: change it in any real deployment.
+    order-link-secret: dev-only-order-link-secret-change-me-0123456789
+    cart-retention-days: 30
   storage:
     local-dir: uploads
   admin:

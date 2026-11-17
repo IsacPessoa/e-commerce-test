@@ -7,6 +7,8 @@ import br.com.ecommerce.backend.dto.CartResponse;
 import br.com.ecommerce.backend.dto.UpdateCartItemRequest;
 import br.com.ecommerce.backend.entity.Cart;
 import br.com.ecommerce.backend.entity.User;
+import br.com.ecommerce.backend.security.GuestTokens;
+import br.com.ecommerce.backend.service.CartOwner;
 import br.com.ecommerce.backend.service.CartService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -24,42 +26,49 @@ public class CartController {
     private final CartService cartService;
 
     @GetMapping
-    public CartResponse getCart(@AuthenticationPrincipal User user) {
-        return toResponse(cartService.getCart(user));
+    public CartResponse getCart(CartOwner owner) {
+        return toResponse(cartService.getCart(owner));
     }
 
     @PostMapping("/items")
-    public CartResponse addItem(@AuthenticationPrincipal User user,
+    public CartResponse addItem(CartOwner owner,
                                 @Valid @RequestBody AddCartItemRequest request) {
-        return toResponse(cartService.addItem(user, request.productVariationId(), request.quantity()));
+        return toResponse(cartService.addItem(owner, request.productVariationId(), request.quantity()));
     }
 
     @PatchMapping("/items/{itemId}")
-    public CartResponse updateItem(@AuthenticationPrincipal User user,
+    public CartResponse updateItem(CartOwner owner,
                                    @PathVariable Long itemId,
                                    @Valid @RequestBody UpdateCartItemRequest request) {
-        return toResponse(cartService.updateItemQuantity(user, itemId, request.quantity()));
+        return toResponse(cartService.updateItemQuantity(owner, itemId, request.quantity()));
     }
 
     @DeleteMapping("/items/{itemId}")
-    public CartResponse removeItem(@AuthenticationPrincipal User user, @PathVariable Long itemId) {
-        return toResponse(cartService.removeItem(user, itemId));
+    public CartResponse removeItem(CartOwner owner, @PathVariable Long itemId) {
+        return toResponse(cartService.removeItem(owner, itemId));
     }
 
     @DeleteMapping
-    public CartResponse clear(@AuthenticationPrincipal User user) {
-        return toResponse(cartService.clear(user));
+    public CartResponse clear(CartOwner owner) {
+        return toResponse(cartService.clear(owner));
+    }
+
+    /** Logged-in only (see SecurityConfig): moves the guest cart of this browser into the account's cart. */
+    @PostMapping("/merge")
+    public CartResponse merge(@AuthenticationPrincipal User user,
+                              @RequestHeader(GuestTokens.HEADER) String guestToken) {
+        return toResponse(cartService.mergeGuestCart(user, guestToken));
     }
 
     @PostMapping("/coupon")
-    public CartResponse applyCoupon(@AuthenticationPrincipal User user,
+    public CartResponse applyCoupon(CartOwner owner,
                                     @Valid @RequestBody ApplyCouponRequest request) {
-        return toResponse(cartService.applyCoupon(user, request.code()));
+        return toResponse(cartService.applyCoupon(owner, request.code()));
     }
 
     @DeleteMapping("/coupon")
-    public CartResponse removeCoupon(@AuthenticationPrincipal User user) {
-        return toResponse(cartService.removeCoupon(user));
+    public CartResponse removeCoupon(CartOwner owner) {
+        return toResponse(cartService.removeCoupon(owner));
     }
 
     private CartResponse toResponse(Cart cart) {

@@ -6,6 +6,7 @@ import br.com.ecommerce.backend.event.OrderPlacedEvent;
 import br.com.ecommerce.backend.event.OrderStatusChangedEvent;
 import br.com.ecommerce.backend.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
@@ -23,13 +24,17 @@ public class OrderNotificationListener {
 
     private final OrderRepository orderRepository;
     private final EmailService emailService;
+    private final OrderAccessTokens accessTokens;
+
+    @Value("${app.frontend-url}")
+    private String frontendUrl;
 
     @Async
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onOrderPlaced(OrderPlacedEvent event) {
         notify(event.orderId(), order -> emailService.send(
-                order.getUser().getEmail(),
+                order.contactEmail(),
                 "Order PED-" + order.getId() + " confirmed",
                 buildConfirmation(order)));
     }
@@ -39,7 +44,7 @@ public class OrderNotificationListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onStatusChanged(OrderStatusChangedEvent event) {
         notify(event.orderId(), order -> emailService.send(
-                order.getUser().getEmail(),
+                order.contactEmail(),
                 "Order PED-" + order.getId() + ": " + headline(event.status()),
                 buildStatusUpdate(order, event.status())));
     }
@@ -71,7 +76,7 @@ public class OrderNotificationListener {
 
         var a = order.getShippingAddress();
 
-        return "Hi " + order.getUser().getName() + ",\n\n"
+        return "Hi " + order.contactName() + ",\n\n"
                 + "Thanks for your purchase! Your payment was approved.\n\n"
                 + "Order PED-" + order.getId() + "\n"
                 + items + "\n\n"
@@ -83,7 +88,8 @@ public class OrderNotificationListener {
                 + "Delivery to: " + a.getRecipient() + ", " + a.getStreet() + ", " + a.getNumber()
                 + " - " + a.getNeighborhood() + ", " + a.getCity() + "/" + a.getState() + " (CEP " + a.getCep() + ")\n"
                 + "Estimated delivery: " + order.getShippingDays() + " day(s) after dispatch\n\n"
-                + "Paid with " + order.getPaymentCardBrand() + " ending in " + order.getPaymentCardLast4() + ".";
+                + "Paid with " + order.getPaymentCardBrand() + " ending in " + order.getPaymentCardLast4() + "."
+                + trackingLine(order);
     }
 
     private String buildStatusUpdate(Order order, OrderStatus status) {
@@ -97,7 +103,16 @@ public class OrderNotificationListener {
             case PAID -> "Your payment was confirmed.";
         };
 
-        return "Hi " + order.getUser().getName() + ",\n\n" + detail + "\n\nOrder PED-" + order.getId()
-                + " - total R$ " + order.getTotal();
+        return "Hi " + order.contactName() + ",\n\n" + detail + "\n\nOrder PED-" + order.getId()
+                + " - total R$ " + order.getTotal()
+                + trackingLine(order);
+    }
+
+    /** Visitors have no account to log into, so every e-mail carries the link to follow (or cancel) the order. */
+    private String trackingLine(Order order) {
+        if (!order.isGuest()) {
+            return "";
+        }
+        return "\n\nFollow your order: " + frontendUrl + "/pedido/" + accessTokens.issue(order.getId());
     }
 }

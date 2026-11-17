@@ -64,7 +64,7 @@ public class ShippingService {
     @Transactional
     public ShippingQuoteResponse quote(User user, Long addressId) {
         Address address = addressService.findOwned(user, addressId);
-        Cart cart = cartService.getCart(user);
+        Cart cart = cartService.getCart(CartOwner.ofUser(user));
 
         if (cart.getItems().isEmpty()) {
             throw new EmptyCartException("Cart is empty");
@@ -91,6 +91,18 @@ public class ShippingService {
                 place.city() + "/" + place.state(),
                 place.state(),
                 calculateOptions(place.state().toUpperCase(), orderValue));
+    }
+
+    /** Quote by UF only (no CEP lookup): what a visitor at checkout has already typed. */
+    public ShippingEstimateResponse estimateForState(String state, BigDecimal orderValue) {
+        String uf = state == null ? "" : state.trim().toUpperCase();
+        if (!REGION_BY_STATE.containsKey(uf)) {
+            throw new BadRequestException("Unknown state: " + state);
+        }
+        if (orderValue.signum() < 0) {
+            throw new BadRequestException("Order value cannot be negative");
+        }
+        return new ShippingEstimateResponse(uf, uf, calculateOptions(uf, orderValue));
     }
 
     public List<ShippingOptionResponse> calculateOptions(String state, BigDecimal orderValue) {

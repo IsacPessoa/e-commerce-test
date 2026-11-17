@@ -1,10 +1,10 @@
 package br.com.ecommerce.backend.service;
 
 import br.com.ecommerce.backend.dto.ShippingOptionResponse;
-import br.com.ecommerce.backend.entity.Address;
 import br.com.ecommerce.backend.entity.Cart;
 import br.com.ecommerce.backend.entity.CartItem;
 import br.com.ecommerce.backend.entity.ProductVariation;
+import br.com.ecommerce.backend.entity.ShippingAddress;
 import br.com.ecommerce.backend.entity.ShippingMethod;
 import br.com.ecommerce.backend.entity.User;
 import br.com.ecommerce.backend.exception.EmptyCartException;
@@ -21,7 +21,7 @@ public class CheckoutService {
 
     public record Checkout(
             Cart cart,
-            Address address,
+            ShippingAddress destination,
             ShippingOptionResponse shipping,
             BigDecimal subtotal,
             BigDecimal discount,
@@ -34,10 +34,19 @@ public class CheckoutService {
     private final ShippingService shippingService;
 
     @Transactional
-    public Checkout prepare(User user, Long addressId, ShippingMethod shippingMethod) {
-        Address address = addressService.findOwned(user, addressId);
-        Cart cart = cartService.getCart(user);
+    public Checkout prepareForUser(User user, Long addressId, ShippingMethod shippingMethod) {
+        ShippingAddress destination = AddressService.snapshotOf(addressService.findOwned(user, addressId));
+        return prepare(CartOwner.ofUser(user), destination, shippingMethod);
+    }
 
+    /** For a visitor the address is typed at checkout and nothing is saved, so it comes as a ready snapshot. */
+    @Transactional
+    public Checkout prepareForGuest(CartOwner owner, ShippingAddress destination, ShippingMethod shippingMethod) {
+        return prepare(owner, destination, shippingMethod);
+    }
+
+    private Checkout prepare(CartOwner owner, ShippingAddress destination, ShippingMethod shippingMethod) {
+        Cart cart = cartService.getCart(owner);
         if (cart.getItems().isEmpty()) {
             throw new EmptyCartException("Cart is empty");
         }
@@ -48,12 +57,12 @@ public class CheckoutService {
         BigDecimal discount = cart.calculateDiscount();
         BigDecimal orderValue = subtotal.subtract(discount);
 
-        ShippingOptionResponse shipping = shippingService.calculateOptions(address.getState(), orderValue).stream()
+        ShippingOptionResponse shipping = shippingService.calculateOptions(destination.getState(), orderValue).stream()
                 .filter(option -> option.method() == shippingMethod)
                 .findFirst()
                 .orElseThrow();
 
-        return new Checkout(cart, address, shipping, subtotal, discount, orderValue.add(shipping.price()));
+        return new Checkout(cart, destination, shipping, subtotal, discount, orderValue.add(shipping.price()));
     }
 
     private void ensureAvailable(CartItem item) {

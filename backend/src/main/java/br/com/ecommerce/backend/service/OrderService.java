@@ -1,8 +1,8 @@
 package br.com.ecommerce.backend.service;
 
+import br.com.ecommerce.backend.dto.GuestContact;
 import br.com.ecommerce.backend.dto.PaymentResult;
 import br.com.ecommerce.backend.dto.PlaceOrderRequest;
-import br.com.ecommerce.backend.entity.Address;
 import br.com.ecommerce.backend.entity.Cart;
 import br.com.ecommerce.backend.entity.CartItem;
 import br.com.ecommerce.backend.entity.Order;
@@ -16,6 +16,7 @@ import br.com.ecommerce.backend.entity.StockReason;
 import br.com.ecommerce.backend.entity.User;
 import br.com.ecommerce.backend.event.OrderPlacedEvent;
 import br.com.ecommerce.backend.event.OrderStatusChangedEvent;
+import br.com.ecommerce.backend.exception.BadRequestException;
 import br.com.ecommerce.backend.exception.InvalidCouponException;
 import br.com.ecommerce.backend.exception.InvalidStatusTransitionException;
 import br.com.ecommerce.backend.exception.PaymentDeclinedException;
@@ -45,11 +46,28 @@ public class OrderService {
     private final StockService stockService;
     private final CouponRepository couponRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final OrderAccessTokens accessTokens;
 
+    /** Places an order for a logged-in customer (saved address) or for a visitor (typed address + contact). */
     @Transactional
-    public Order place(User user, PlaceOrderRequest request) {
-        CheckoutService.Checkout checkout =
-                checkoutService.prepare(user, request.addressId(), request.shippingMethod());
+    public Order place(CartOwner owner, PlaceOrderRequest request) {
+        User user = owner.user();
+        GuestContact guest = null;
+        CheckoutService.Checkout checkout;
+
+        if (user != null) {
+            if (request.addressId() == null) {
+                throw new BadRequestException("addressId is required");
+            }
+            checkout = checkoutService.prepareForUser(user, request.addressId(), request.shippingMethod());
+        } else {
+            if (request.address() == null || request.guest() == null) {
+                throw new BadRequestException("Without an account, send address and guest (name and e-mail)");
+            }
+            guest = request.guest();
+            checkout = checkoutService.prepareForGuest(
+                    owner, AddressService.snapshotOf(request.address()), request.shippingMethod());
+        }
         Cart cart = checkout.cart();
 
         List<StockMovement> saleMovements = reserveStock(cart, user);
@@ -60,7 +78,7 @@ public class OrderService {
             throw new PaymentDeclinedException(payment.declineReason());
         }
 
-        Order order = buildOrder(user, checkout, payment);
+        Order order = buildOrder(user, guest, checkout, payment);
 
         cart.getItems().clear();
         cart.setCoupon(null);
@@ -93,6 +111,29 @@ public class OrderService {
     public Order findAny(Long id) {
         return orderRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
+    }
+
+    /** A visitor follows (and may cancel) their order with the signed link they received. */
+    @Transactional(readOnly = true)
+    public Order findByAccessToken(String token) {
+        return orderRepository.findById(guestOrderId(token))
+                .filter(Order::isGuest)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+    }
+
+    @Transactional
+    public Order cancelByAccessToken(String token) {
+        Order order = orderRepository.findByIdForUpdate(guestOrderId(token))
+                .filter(Order::isGuest)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
+
+        cancelOrder(order, "Canceled by customer", null);
+        return order;
+    }
+
+    private Long guestOrderId(String token) {
+        // Same answer for malformed, forged and unknown tokens: nothing to learn by probing.
+        return accessTokens.verify(token).orElseThrow(() -> new ResourceNotFoundException("Order not found"));
     }
 
     @Transactional
@@ -166,13 +207,17 @@ public class OrderService {
         }
     }
 
-    private Order buildOrder(User user, CheckoutService.Checkout checkout, PaymentResult payment) {
+    private Order buildOrder(User user, GuestContact guest, CheckoutService.Checkout checkout, PaymentResult payment) {
         Cart cart = checkout.cart();
-        Address address = checkout.address();
+        ShippingAddress destination = checkout.destination();
         LocalDateTime now = LocalDateTime.now();
 
         Order order = new Order();
         order.setUser(user);
+        if (guest != null) {
+            order.setGuestName(guest.name().trim());
+            order.setGuestEmail(guest.email().trim().toLowerCase());
+        }
         order.setStatus(OrderStatus.PAID);
         order.setCouponCode(cart.getCoupon() == null ? null : cart.getCoupon().getCode());
         order.setSubtotal(checkout.subtotal());
@@ -181,9 +226,7 @@ public class OrderService {
         order.setShippingPrice(checkout.shipping().price());
         order.setShippingDays(checkout.shipping().estimatedDays());
         order.setTotal(checkout.total());
-        order.setShippingAddress(new ShippingAddress(
-                address.getRecipient(), address.getCep(), address.getStreet(), address.getNumber(),
-                address.getComplement(), address.getNeighborhood(), address.getCity(), address.getState()));
+        order.setShippingAddress(destination);
         order.setPaymentTransactionId(payment.transactionId());
         order.setPaymentCardBrand(payment.cardBrand());
         order.setPaymentCardLast4(payment.cardLast4());

@@ -27,6 +27,10 @@ public class Cart {
     @JoinColumn(name = "user_id")
     private User user;
 
+    /** SHA-256 of the secret token of a guest cart; null when the cart belongs to a user. */
+    @Column(name = "guest_token_hash")
+    private String guestTokenHash;
+
     @ManyToOne
     @JoinColumn(name = "coupon_id")
     private Coupon coupon;

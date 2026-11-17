@@ -15,13 +15,14 @@ public record AdminOrderSummaryResponse(
         BigDecimal total,
         int itemCount,
         String customerName,
-        String customerEmail
+        String customerEmail,
+        boolean guest
 ) {
 
     public static AdminOrderSummaryResponse from(Order order) {
         return new AdminOrderSummaryResponse(
                 order.getId(), "PED-" + order.getId(), order.getStatus(), order.getCreatedAt(), order.getTotal(),
                 order.getItems().stream().mapToInt(OrderItem::getQuantity).sum(),
-                order.getUser().getName(), order.getUser().getEmail());
+                order.contactName(), order.contactEmail(), order.isGuest());
     }
 }

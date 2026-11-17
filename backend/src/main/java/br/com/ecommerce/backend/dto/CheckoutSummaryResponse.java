@@ -7,7 +7,6 @@ import java.util.List;
 
 public record CheckoutSummaryResponse(
         List<CartItemResponse> items,
-        AddressResponse address,
         String couponCode,
         BigDecimal subtotal,
         BigDecimal discount,

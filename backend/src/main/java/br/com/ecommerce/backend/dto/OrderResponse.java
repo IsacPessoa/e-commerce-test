@@ -26,8 +26,16 @@ public record OrderResponse(
         Integer shippingDays,
         BigDecimal total,
         Payment payment,
-        List<Event> timeline
+        List<Event> timeline,
+        String accessToken
 ) {
+
+    /** Link token of a guest order; only included in the response that places the order. */
+    public OrderResponse withAccessToken(String token) {
+        return new OrderResponse(id, number, status, createdAt, items, shippingAddress, couponCode, subtotal,
+                discount, shippingMethod, shippingPrice, shippingDays, total, payment, timeline, token);
+    }
+
 
     public record Item(Long productId, String productName, String sku, String size, String color,
                        BigDecimal unitPrice, Integer quantity, BigDecimal subtotal, String imageUrl) {
@@ -82,6 +90,7 @@ public record OrderResponse(
                 order.getShippingDays(),
                 order.getTotal(),
                 new Payment(order.getPaymentTransactionId(), order.getPaymentCardBrand(), order.getPaymentCardLast4()),
-                timeline);
+                timeline,
+                null);
     }
 }

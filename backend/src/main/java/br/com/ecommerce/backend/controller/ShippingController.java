@@ -25,6 +25,11 @@ public class ShippingController {
         return shippingService.estimate(cep, orderValue);
     }
 
+    @GetMapping("/by-state")
+    public ShippingEstimateResponse byState(@RequestParam String state, @RequestParam BigDecimal orderValue) {
+        return shippingService.estimateForState(state, orderValue);
+    }
+
     @GetMapping("/options")
     public ShippingQuoteResponse options(@AuthenticationPrincipal User user,
                                          @RequestParam Long addressId) {

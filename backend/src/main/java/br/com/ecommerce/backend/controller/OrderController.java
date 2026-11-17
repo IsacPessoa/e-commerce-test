@@ -3,7 +3,10 @@ package br.com.ecommerce.backend.controller;
 import br.com.ecommerce.backend.dto.OrderResponse;
 import br.com.ecommerce.backend.dto.OrderSummaryResponse;
 import br.com.ecommerce.backend.dto.PlaceOrderRequest;
+import br.com.ecommerce.backend.entity.Order;
 import br.com.ecommerce.backend.entity.User;
+import br.com.ecommerce.backend.service.CartOwner;
+import br.com.ecommerce.backend.service.OrderAccessTokens;
 import br.com.ecommerce.backend.service.OrderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -25,12 +28,15 @@ import java.util.List;
 public class OrderController {
 
     private final OrderService orderService;
+    private final OrderAccessTokens accessTokens;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public OrderResponse place(@AuthenticationPrincipal User user,
-                               @Valid @RequestBody PlaceOrderRequest request) {
-        return OrderResponse.from(orderService.place(user, request));
+    public OrderResponse place(CartOwner owner, @Valid @RequestBody PlaceOrderRequest request) {
+        Order order = orderService.place(owner, request);
+        OrderResponse response = OrderResponse.from(order);
+        // A visitor has no account to find the order in later: hand over the link token, once, right here.
+        return order.isGuest() ? response.withAccessToken(accessTokens.issue(order.getId())) : response;
     }
 
     @GetMapping

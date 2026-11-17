@@ -32,7 +32,15 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/**",
-                                "/api/cep/**", "/api/shipping/estimate", "/api/images/**").permitAll()
+                                "/api/cep/**", "/api/shipping/estimate", "/api/shipping/by-state",
+                                "/api/images/**").permitAll()
+                        // Visitors can fill a cart and buy without an account. The cart is identified by the
+                        // X-Cart-Token header; merging it into an account needs a login, so it comes first.
+                        .requestMatchers("/api/cart/merge").authenticated()
+                        .requestMatchers("/api/cart", "/api/cart/**", "/api/checkout/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/orders").permitAll()
+                        // Follow/cancel a visitor's order with the signed link.
+                        .requestMatchers("/api/orders/guest/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(exception -> exception
