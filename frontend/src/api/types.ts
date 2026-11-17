@@ -1,0 +1,145 @@
+export interface Variation {
+  id: number
+  sku: string
+  size: string | null
+  color: string | null
+  price: number
+  stockQuantity: number
+  active: boolean
+}
+
+export interface Product {
+  id: number
+  name: string
+  description: string | null
+  category: string | null
+  basePrice: number
+  active: boolean
+  createdAt: string
+  variations: Variation[]
+}
+
+export interface CartItem {
+  id: number
+  productVariationId: number
+  productName: string
+  sku: string
+  size: string | null
+  color: string | null
+  unitPrice: number
+  quantity: number
+  subtotal: number
+}
+
+export interface Cart {
+  id: number
+  items: CartItem[]
+  subtotal: number
+  discount: number
+  total: number
+  couponCode: string | null
+}
+
+export interface Address {
+  id: number
+  label: string | null
+  recipient: string
+  cep: string
+  street: string
+  number: string
+  complement: string | null
+  neighborhood: string
+  city: string
+  state: string
+}
+
+export interface CepInfo {
+  cep: string
+  street: string
+  neighborhood: string
+  city: string
+  state: string
+}
+
+export type ShippingMethod = 'ECONOMICO' | 'EXPRESSO'
+
+export interface ShippingOption {
+  method: ShippingMethod
+  price: number
+  estimatedDays: number
+  free: boolean
+}
+
+export interface ShippingQuote {
+  addressId: number
+  state: string
+  orderValue: number
+  freeShippingThreshold: number
+  options: ShippingOption[]
+}
+
+export interface CheckoutSummary {
+  items: CartItem[]
+  address: Address
+  couponCode: string | null
+  subtotal: number
+  discount: number
+  shippingMethod: ShippingMethod
+  shippingPrice: number
+  estimatedDays: number
+  total: number
+}
+
+export type OrderStatus = 'PAID' | 'PROCESSING' | 'SHIPPED' | 'DELIVERED' | 'CANCELED'
+
+export interface OrderItem {
+  productName: string
+  sku: string
+  size: string | null
+  color: string | null
+  unitPrice: number
+  quantity: number
+  subtotal: number
+}
+
+export interface OrderEvent {
+  status: OrderStatus
+  note: string | null
+  at: string
+}
+
+export interface Order {
+  id: number
+  number: string
+  status: OrderStatus
+  createdAt: string
+  items: OrderItem[]
+  shippingAddress: {
+    recipient: string
+    cep: string
+    street: string
+    number: string
+    complement: string | null
+    neighborhood: string
+    city: string
+    state: string
+  }
+  couponCode: string | null
+  subtotal: number
+  discount: number
+  shippingMethod: ShippingMethod
+  shippingPrice: number
+  shippingDays: number
+  total: number
+  payment: { transactionId: string; cardBrand: string; cardLast4: string }
+  timeline: OrderEvent[]
+}
+
+export interface OrderSummary {
+  id: number
+  number: string
+  status: OrderStatus
+  createdAt: string
+  total: number
+  itemCount: number
+}
