@@ -60,6 +60,15 @@ public class Order {
     @Embedded
     private ShippingAddress shippingAddress;
 
+    @Column(name = "carrier")
+    private String carrier;
+
+    @Column(name = "tracking_code")
+    private String trackingCode;
+
+    @Column(name = "tracking_url")
+    private String trackingUrl;
+
     @Column(name = "payment_transaction_id")
     private String paymentTransactionId;
 

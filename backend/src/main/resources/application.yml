@@ -40,6 +40,9 @@ app:
     # Signs the links that let a visitor follow their order. Dev-only value: change it in any real deployment.
     order-link-secret: dev-only-order-link-secret-change-me-0123456789
     cart-retention-days: 30
+  shipping:
+    # Where the customer follows a Correios package. {code} is replaced by the tracking code.
+    correios-tracking-url: https://rastreamento.correios.com.br/app/index.php?objetos={code}
   storage:
     local-dir: uploads
   admin:

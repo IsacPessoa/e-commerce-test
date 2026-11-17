@@ -27,13 +27,14 @@ public record OrderResponse(
         BigDecimal total,
         Payment payment,
         List<Event> timeline,
+        Shipment shipment,
         String accessToken
 ) {
 
     /** Link token of a guest order; only included in the response that places the order. */
     public OrderResponse withAccessToken(String token) {
         return new OrderResponse(id, number, status, createdAt, items, shippingAddress, couponCode, subtotal,
-                discount, shippingMethod, shippingPrice, shippingDays, total, payment, timeline, token);
+                discount, shippingMethod, shippingPrice, shippingDays, total, payment, timeline, shipment, token);
     }
 
 
@@ -43,6 +44,10 @@ public record OrderResponse(
 
     public record DeliveryAddress(String recipient, String cep, String street, String number,
                                   String complement, String neighborhood, String city, String state) {
+    }
+
+    /** Null until the order is dispatched. */
+    public record Shipment(String carrier, String trackingCode, String trackingUrl) {
     }
 
     public record Payment(String transactionId, String cardBrand, String cardLast4) {
@@ -91,6 +96,8 @@ public record OrderResponse(
                 order.getTotal(),
                 new Payment(order.getPaymentTransactionId(), order.getPaymentCardBrand(), order.getPaymentCardLast4()),
                 timeline,
+                order.getTrackingCode() == null ? null
+                        : new Shipment(order.getCarrier(), order.getTrackingCode(), order.getTrackingUrl()),
                 null);
     }
 }

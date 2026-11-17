@@ -4,6 +4,8 @@ import br.com.ecommerce.backend.dto.AdminOrderDetailResponse;
 import br.com.ecommerce.backend.dto.AdminOrderSummaryResponse;
 import br.com.ecommerce.backend.dto.OrderResponse;
 import br.com.ecommerce.backend.dto.PageResponse;
+import br.com.ecommerce.backend.dto.UpdateTrackingRequest;
+import org.springframework.web.bind.annotation.PutMapping;
 import br.com.ecommerce.backend.entity.OrderStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -44,6 +46,11 @@ public class AdminOrderController {
     public OrderResponse updateStatus(@AuthenticationPrincipal User admin,
                                       @PathVariable Long id,
                                       @Valid @RequestBody UpdateOrderStatusRequest request) {
-        return OrderResponse.from(orderService.updateStatus(admin, id, request.status(), request.note()));
+        return OrderResponse.from(orderService.updateStatus(admin, id, request));
+    }
+
+    @PutMapping("/{id}/tracking")
+    public OrderResponse updateTracking(@PathVariable Long id, @Valid @RequestBody UpdateTrackingRequest request) {
+        return OrderResponse.from(orderService.updateTracking(id, request));
     }
 }

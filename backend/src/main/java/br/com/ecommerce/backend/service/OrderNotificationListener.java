@@ -96,7 +96,7 @@ public class OrderNotificationListener {
         String detail = switch (status) {
             case PROCESSING -> "We started preparing your order.";
             case SHIPPED -> "Your order has been dispatched. Estimated delivery in "
-                    + order.getShippingDays() + " day(s).";
+                    + order.getShippingDays() + " day(s)." + shipmentDetails(order);
             case DELIVERED -> "Your order was delivered. We hope you enjoy it!";
             case CANCELED -> "Your order was canceled and R$ " + order.getTotal() + " was refunded to your "
                     + order.getPaymentCardBrand() + " ending in " + order.getPaymentCardLast4() + ".";
@@ -106,6 +106,14 @@ public class OrderNotificationListener {
         return "Hi " + order.contactName() + ",\n\n" + detail + "\n\nOrder PED-" + order.getId()
                 + " - total R$ " + order.getTotal()
                 + trackingLine(order);
+    }
+
+    private String shipmentDetails(Order order) {
+        if (order.getTrackingCode() == null) {
+            return "";
+        }
+        return "\n\nCarrier: " + order.getCarrier() + "\nTracking code: " + order.getTrackingCode()
+                + (order.getTrackingUrl() != null ? "\nTrack your package: " + order.getTrackingUrl() : "");
     }
 
     /** Visitors have no account to log into, so every e-mail carries the link to follow (or cancel) the order. */

@@ -2,6 +2,8 @@ package br.com.ecommerce.backend.service;
 
 import br.com.ecommerce.backend.dto.GuestContact;
 import br.com.ecommerce.backend.dto.PaymentResult;
+import br.com.ecommerce.backend.dto.UpdateOrderStatusRequest;
+import br.com.ecommerce.backend.dto.UpdateTrackingRequest;
 import br.com.ecommerce.backend.dto.PlaceOrderRequest;
 import br.com.ecommerce.backend.entity.Cart;
 import br.com.ecommerce.backend.entity.CartItem;
@@ -17,6 +19,7 @@ import br.com.ecommerce.backend.entity.User;
 import br.com.ecommerce.backend.event.OrderPlacedEvent;
 import br.com.ecommerce.backend.event.OrderStatusChangedEvent;
 import br.com.ecommerce.backend.exception.BadRequestException;
+import br.com.ecommerce.backend.exception.ConflictException;
 import br.com.ecommerce.backend.exception.InvalidCouponException;
 import br.com.ecommerce.backend.exception.InvalidStatusTransitionException;
 import br.com.ecommerce.backend.exception.PaymentDeclinedException;
@@ -24,6 +27,7 @@ import br.com.ecommerce.backend.exception.ResourceNotFoundException;
 import br.com.ecommerce.backend.repository.CouponRepository;
 import br.com.ecommerce.backend.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -47,6 +51,9 @@ public class OrderService {
     private final CouponRepository couponRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final OrderAccessTokens accessTokens;
+
+    @Value("${app.shipping.correios-tracking-url}")
+    private String correiosTrackingUrl;
 
     /** Places an order for a logged-in customer (saved address) or for a visitor (typed address + contact). */
     @Transactional
@@ -146,16 +153,61 @@ public class OrderService {
     }
 
     @Transactional
-    public Order updateStatus(User actor, Long id, OrderStatus target, String note) {
+    public Order updateStatus(User actor, Long id, UpdateOrderStatusRequest request) {
+        OrderStatus target = request.status();
+        String note = request.note();
+        boolean hasTracking = notBlank(request.carrier()) || notBlank(request.trackingCode())
+                || notBlank(request.trackingUrl());
+
+        if (hasTracking && target != OrderStatus.SHIPPED) {
+            throw new BadRequestException("Carrier and tracking code only go with the status SHIPPED");
+        }
+        // Dispatching without saying how to follow the package is useless to the customer: require it.
+        TrackingInfo tracking = target == OrderStatus.SHIPPED
+                ? TrackingInfo.of(request.carrier(), request.trackingCode(), request.trackingUrl(), correiosTrackingUrl)
+                : null;
+
         Order order = orderRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
 
         if (target == OrderStatus.CANCELED) {
-            cancelOrder(order, note != null && !note.isBlank() ? note : "Canceled by an administrator", actor);
+            cancelOrder(order, notBlank(note) ? note : "Canceled by an administrator", actor);
+        } else if (tracking != null) {
+            changeStatus(order, target, notBlank(note) ? note
+                    : "Shipped with " + tracking.carrier() + ". Tracking code: " + tracking.code());
+            applyTracking(order, tracking);
         } else {
-            changeStatus(order, target, note != null && !note.isBlank() ? note : "Status updated to " + target);
+            changeStatus(order, target, notBlank(note) ? note : "Status updated to " + target);
         }
         return order;
+    }
+
+    /** Corrects the shipment data while the package is still on its way. */
+    @Transactional
+    public Order updateTracking(Long id, UpdateTrackingRequest request) {
+        TrackingInfo tracking = TrackingInfo.of(
+                request.carrier(), request.trackingCode(), request.trackingUrl(), correiosTrackingUrl);
+
+        Order order = orderRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found with id: " + id));
+        if (order.getStatus() != OrderStatus.SHIPPED) {
+            throw new ConflictException("Tracking can only be changed while the order is shipped");
+        }
+
+        applyTracking(order, tracking);
+        order.setUpdatedAt(LocalDateTime.now());
+        order.addHistory(OrderStatus.SHIPPED, "Tracking updated: " + tracking.carrier() + " " + tracking.code());
+        return order;
+    }
+
+    private void applyTracking(Order order, TrackingInfo tracking) {
+        order.setCarrier(tracking.carrier());
+        order.setTrackingCode(tracking.code());
+        order.setTrackingUrl(tracking.url());
+    }
+
+    private static boolean notBlank(String value) {
+        return value != null && !value.isBlank();
     }
 
     private void changeStatus(Order order, OrderStatus target, String note) {
