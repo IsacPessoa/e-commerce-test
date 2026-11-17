@@ -119,6 +119,15 @@ public class GlobalExceptionHandler {
         ));
     }
 
+    @ExceptionHandler(PaymentDeclinedException.class)
+    public ResponseEntity<Map<String, Object>> handlePaymentDeclined(PaymentDeclinedException ex) {
+        return ResponseEntity.status(HttpStatus.PAYMENT_REQUIRED).body(Map.of(
+                "timestamp", LocalDateTime.now(),
+                "status", HttpStatus.PAYMENT_REQUIRED.value(),
+                "message", ex.getMessage()
+        ));
+    }
+
     @ExceptionHandler(InvalidPaymentException.class)
     public ResponseEntity<Map<String, Object>> handleInvalidPayment(InvalidPaymentException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(

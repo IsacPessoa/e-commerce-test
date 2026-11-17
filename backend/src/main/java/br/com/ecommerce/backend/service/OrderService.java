@@ -1,0 +1,131 @@
+package br.com.ecommerce.backend.service;
+
+import br.com.ecommerce.backend.dto.PaymentResult;
+import br.com.ecommerce.backend.dto.PlaceOrderRequest;
+import br.com.ecommerce.backend.entity.Address;
+import br.com.ecommerce.backend.entity.Cart;
+import br.com.ecommerce.backend.entity.CartItem;
+import br.com.ecommerce.backend.entity.Order;
+import br.com.ecommerce.backend.entity.OrderItem;
+import br.com.ecommerce.backend.entity.OrderStatus;
+import br.com.ecommerce.backend.entity.PaymentStatus;
+import br.com.ecommerce.backend.entity.ProductVariation;
+import br.com.ecommerce.backend.entity.ShippingAddress;
+import br.com.ecommerce.backend.entity.User;
+import br.com.ecommerce.backend.exception.InsufficientStockException;
+import br.com.ecommerce.backend.exception.InvalidCouponException;
+import br.com.ecommerce.backend.exception.PaymentDeclinedException;
+import br.com.ecommerce.backend.repository.CouponRepository;
+import br.com.ecommerce.backend.repository.OrderRepository;
+import br.com.ecommerce.backend.repository.ProductVariationRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.Comparator;
+
+@Service
+@RequiredArgsConstructor
+public class OrderService {
+
+    private final CheckoutService checkoutService;
+    private final PaymentService paymentService;
+    private final OrderRepository orderRepository;
+    private final ProductVariationRepository productVariationRepository;
+    private final CouponRepository couponRepository;
+
+    @Transactional
+    public Order place(User user, PlaceOrderRequest request) {
+        CheckoutService.Checkout checkout =
+                checkoutService.prepare(user, request.addressId(), request.shippingMethod());
+        Cart cart = checkout.cart();
+
+        reserveStock(cart);
+        consumeCoupon(cart);
+
+        PaymentResult payment = paymentService.charge(checkout.total(), request.payment());
+        if (payment.status() == PaymentStatus.DECLINED) {
+            throw new PaymentDeclinedException(payment.declineReason());
+        }
+
+        Order order = buildOrder(user, checkout, payment);
+
+        cart.getItems().clear();
+        cart.setCoupon(null);
+        cart.setUpdatedAt(LocalDateTime.now());
+
+        return orderRepository.save(order);
+    }
+
+    private void reserveStock(Cart cart) {
+        cart.getItems().stream()
+                .sorted(Comparator.comparing(item -> item.getProductVariation().getId()))
+                .forEach(item -> {
+                    ProductVariation variation = item.getProductVariation();
+                    int updated = productVariationRepository.decrementStock(variation.getId(), item.getQuantity());
+
+                    if (updated == 0) {
+                        throw new InsufficientStockException(
+                                "Insufficient stock for SKU " + variation.getSku() + ", please review your cart");
+                    }
+                });
+    }
+
+    private void consumeCoupon(Cart cart) {
+        if (cart.getCoupon() == null) {
+            return;
+        }
+
+        int updated = couponRepository.consumeUse(cart.getCoupon().getId());
+        if (updated == 0) {
+            throw new InvalidCouponException("Coupon usage limit reached");
+        }
+    }
+
+    private Order buildOrder(User user, CheckoutService.Checkout checkout, PaymentResult payment) {
+        Cart cart = checkout.cart();
+        Address address = checkout.address();
+        LocalDateTime now = LocalDateTime.now();
+
+        Order order = new Order();
+        order.setUser(user);
+        order.setStatus(OrderStatus.PAID);
+        order.setCouponCode(cart.getCoupon() == null ? null : cart.getCoupon().getCode());
+        order.setSubtotal(checkout.subtotal());
+        order.setDiscount(checkout.discount());
+        order.setShippingMethod(checkout.shipping().method());
+        order.setShippingPrice(checkout.shipping().price());
+        order.setShippingDays(checkout.shipping().estimatedDays());
+        order.setTotal(checkout.total());
+        order.setShippingAddress(new ShippingAddress(
+                address.getRecipient(), address.getCep(), address.getStreet(), address.getNumber(),
+                address.getComplement(), address.getNeighborhood(), address.getCity(), address.getState()));
+        order.setPaymentTransactionId(payment.transactionId());
+        order.setPaymentCardBrand(payment.cardBrand());
+        order.setPaymentCardLast4(payment.cardLast4());
+        order.setCreatedAt(now);
+        order.setUpdatedAt(now);
+
+        cart.getItems().forEach(item -> order.addItem(toOrderItem(item)));
+
+        order.addHistory(OrderStatus.PAID,
+                "Payment approved (" + payment.cardBrand() + " ****" + payment.cardLast4() + ")");
+
+        return order;
+    }
+
+    private OrderItem toOrderItem(CartItem cartItem) {
+        ProductVariation variation = cartItem.getProductVariation();
+
+        OrderItem item = new OrderItem();
+        item.setProductVariation(variation);
+        item.setProductName(variation.getProduct().getName());
+        item.setSku(variation.getSku());
+        item.setSize(variation.getSize());
+        item.setColor(variation.getColor());
+        item.setUnitPrice(variation.getPrice());
+        item.setQuantity(cartItem.getQuantity());
+        return item;
+    }
+}
