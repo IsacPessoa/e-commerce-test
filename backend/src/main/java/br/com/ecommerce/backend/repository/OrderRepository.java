@@ -11,6 +11,10 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,6 +29,54 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     // because fetching a collection together with a page would paginate in memory.
     @EntityGraph(attributePaths = "user")
     Page<Order> findAllBy(Pageable pageable);
+
+    // ---- admin dashboard ----------------------------------------------------------------------------------
+
+    interface SalesTotals {
+        BigDecimal getRevenue();
+
+        Long getOrders();
+    }
+
+    interface DailySales {
+        LocalDate getDay();
+
+        BigDecimal getRevenue();
+
+        Long getOrders();
+    }
+
+    interface StatusCount {
+        OrderStatus getStatus();
+
+        Long getTotal();
+    }
+
+    @Query("""
+            select coalesce(sum(o.total), 0) as revenue, count(o) as orders
+            from Order o
+            where o.status <> br.com.ecommerce.backend.entity.OrderStatus.CANCELED
+              and o.createdAt >= :from and o.createdAt < :to
+            """)
+    SalesTotals salesBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    @Query("""
+            select cast(o.createdAt as LocalDate) as day, sum(o.total) as revenue, count(o) as orders
+            from Order o
+            where o.status <> br.com.ecommerce.backend.entity.OrderStatus.CANCELED
+              and o.createdAt >= :from and o.createdAt < :to
+            group by cast(o.createdAt as LocalDate)
+            order by cast(o.createdAt as LocalDate)
+            """)
+    List<DailySales> dailySalesBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    @Query("select o.status as status, count(o) as total from Order o group by o.status")
+    List<StatusCount> countByStatus();
+
+    long countByStatusAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+            OrderStatus status, LocalDateTime from, LocalDateTime to);
+
+    long countByStatusInAndCreatedAtBefore(Collection<OrderStatus> statuses, LocalDateTime limit);
 
     @EntityGraph(attributePaths = "user")
     Page<Order> findByStatus(OrderStatus status, Pageable pageable);

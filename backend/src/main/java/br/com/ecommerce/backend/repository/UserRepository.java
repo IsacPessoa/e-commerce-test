@@ -11,4 +11,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByEmail(String email);
 
+    long countByRoleAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+            br.com.ecommerce.backend.entity.Role role, java.time.LocalDateTime from, java.time.LocalDateTime to);
+
 }
