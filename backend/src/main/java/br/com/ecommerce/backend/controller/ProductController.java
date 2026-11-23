@@ -1,6 +1,8 @@
 package br.com.ecommerce.backend.controller;
 
 import br.com.ecommerce.backend.dto.ProductResponse;
+import br.com.ecommerce.backend.service.Pricing;
+import br.com.ecommerce.backend.service.PricingService;
 import br.com.ecommerce.backend.service.ProductService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,16 +18,18 @@ import java.util.List;
 public class ProductController {
 
     private final ProductService productService;
+    private final PricingService pricingService;
 
     @GetMapping
     public List<ProductResponse> getAll() {
+        Pricing pricing = pricingService.current();
         return productService.getAllProducts().stream()
-                .map(ProductResponse::fromPublic)
+                .map(p -> ProductResponse.fromPublic(p, pricing))
                 .toList();
     }
 
     @GetMapping("/{id}")
     public ProductResponse getById(@PathVariable Long id) {
-        return ProductResponse.fromPublic(productService.getProductById(id));
+        return ProductResponse.fromPublic(productService.getProductById(id), pricingService.current());
     }
 }

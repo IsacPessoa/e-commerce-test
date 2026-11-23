@@ -8,6 +8,7 @@ import br.com.ecommerce.backend.dto.UpdateVariationRequest;
 import br.com.ecommerce.backend.entity.User;
 import br.com.ecommerce.backend.service.CatalogAdminService;
 import jakarta.validation.Valid;
+import br.com.ecommerce.backend.service.PricingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -29,17 +30,19 @@ import java.util.List;
 public class AdminVariationController {
 
     private final CatalogAdminService catalogAdminService;
+    private final PricingService pricingService;
 
     @PutMapping("/{id}")
     public ProductVariationResponse update(@PathVariable Long id,
                                            @Valid @RequestBody UpdateVariationRequest request) {
-        return ProductVariationResponse.from(catalogAdminService.updateVariation(id, request));
+        return ProductVariationResponse.from(catalogAdminService.updateVariation(id, request), pricingService.current());
     }
 
     @PatchMapping("/{id}/active")
     public ProductVariationResponse setActive(@PathVariable Long id,
                                               @Valid @RequestBody SetActiveRequest request) {
-        return ProductVariationResponse.from(catalogAdminService.setVariationActive(id, request.active()));
+        return ProductVariationResponse.from(
+                catalogAdminService.setVariationActive(id, request.active()), pricingService.current());
     }
 
     @PostMapping("/{id}/stock-movements")

@@ -60,6 +60,7 @@ public class ShippingService {
     private final CartService cartService;
     private final AddressService addressService;
     private final CepService cepService;
+    private final PricingService pricingService;
 
     @Transactional
     public ShippingQuoteResponse quote(User user, Long addressId) {
@@ -70,7 +71,8 @@ public class ShippingService {
             throw new EmptyCartException("Cart is empty");
         }
 
-        BigDecimal orderValue = cart.calculateSubtotal().subtract(cart.calculateDiscount());
+        Pricing pricing = pricingService.current();
+        BigDecimal orderValue = cart.calculateSubtotal(pricing).subtract(cart.calculateDiscount(pricing));
 
         return new ShippingQuoteResponse(
                 address.getId(),

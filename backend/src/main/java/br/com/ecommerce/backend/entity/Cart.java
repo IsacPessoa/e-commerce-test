@@ -1,5 +1,6 @@
 package br.com.ecommerce.backend.entity;
 
+import br.com.ecommerce.backend.service.Pricing;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -49,17 +50,18 @@ public class Cart {
         item.setCart(this);
     }
 
-    public BigDecimal calculateSubtotal() {
+    /** Sum of what the items cost right now (promotions included). */
+    public BigDecimal calculateSubtotal(Pricing pricing) {
         return items.stream()
-                .map(i -> i.getProductVariation().getPrice().multiply(BigDecimal.valueOf(i.getQuantity())))
+                .map(i -> pricing.unitPrice(i.getProductVariation()).multiply(BigDecimal.valueOf(i.getQuantity())))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    public BigDecimal calculateDiscount() {
+    public BigDecimal calculateDiscount(Pricing pricing) {
         if (coupon == null) {
             return BigDecimal.ZERO;
         }
-        BigDecimal subtotal = calculateSubtotal();
+        BigDecimal subtotal = calculateSubtotal(pricing);
         if (coupon.validationError(subtotal).isPresent()) {
             return BigDecimal.ZERO;
         }

@@ -37,8 +37,16 @@ public class OrderItem {
 
     private String color;
 
+    /** Price actually charged per unit (already with any promotion). */
     @Column(name = "unit_price")
     private BigDecimal unitPrice;
+
+    /** What the unit costs without promotion, frozen at purchase time. */
+    @Column(name = "list_price")
+    private BigDecimal listPrice;
+
+    @Column(name = "promotion_name")
+    private String promotionName;
 
     private Integer quantity;
 }

@@ -23,6 +23,7 @@ public class CheckoutService {
             Cart cart,
             ShippingAddress destination,
             ShippingOptionResponse shipping,
+            Pricing pricing,
             BigDecimal subtotal,
             BigDecimal discount,
             BigDecimal total
@@ -32,6 +33,7 @@ public class CheckoutService {
     private final CartService cartService;
     private final AddressService addressService;
     private final ShippingService shippingService;
+    private final PricingService pricingService;
 
     @Transactional
     public Checkout prepareForUser(User user, Long addressId, ShippingMethod shippingMethod) {
@@ -53,8 +55,10 @@ public class CheckoutService {
 
         cart.getItems().forEach(this::ensureAvailable);
 
-        BigDecimal subtotal = cart.calculateSubtotal();
-        BigDecimal discount = cart.calculateDiscount();
+        // One snapshot of the prices for everything below (and for the order built from this checkout).
+        Pricing pricing = pricingService.current();
+        BigDecimal subtotal = cart.calculateSubtotal(pricing);
+        BigDecimal discount = cart.calculateDiscount(pricing);
         BigDecimal orderValue = subtotal.subtract(discount);
 
         ShippingOptionResponse shipping = shippingService.calculateOptions(destination.getState(), orderValue).stream()
@@ -62,7 +66,7 @@ public class CheckoutService {
                 .findFirst()
                 .orElseThrow();
 
-        return new Checkout(cart, destination, shipping, subtotal, discount, orderValue.add(shipping.price()));
+        return new Checkout(cart, destination, shipping, pricing, subtotal, discount, orderValue.add(shipping.price()));
     }
 
     private void ensureAvailable(CartItem item) {

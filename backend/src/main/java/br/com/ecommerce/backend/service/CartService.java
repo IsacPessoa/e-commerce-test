@@ -30,6 +30,7 @@ public class CartService {
     private final CartRepository cartRepository;
     private final ProductVariationRepository productVariationRepository;
     private final CouponRepository couponRepository;
+    private final PricingService pricingService;
 
     /**
      * Reading never creates a guest cart: a visitor who only browses has no row. (A user's cart is created on
@@ -40,7 +41,7 @@ public class CartService {
         Cart cart = owner.isUser() ? getOrCreateUserCart(owner.user())
                 : owner.isGuest() ? findGuestCart(owner).orElseGet(Cart::new)
                 : new Cart();
-        dropCouponIfInvalid(cart);
+        dropCouponIfInvalid(cart, pricingService.current());
         return cart;
     }
 
@@ -108,7 +109,7 @@ public class CartService {
 
         Cart cart = cartForWrite(owner, false);
 
-        coupon.validationError(cart.calculateSubtotal())
+        coupon.validationError(cart.calculateSubtotal(pricingService.current()))
                 .ifPresent(reason -> {
                     throw new InvalidCouponException(reason);
                 });
@@ -171,14 +172,14 @@ public class CartService {
     }
 
     private Cart save(Cart cart) {
-        dropCouponIfInvalid(cart);
+        dropCouponIfInvalid(cart, pricingService.current());
         cart.setUpdatedAt(LocalDateTime.now());
         return cartRepository.save(cart);
     }
 
-    private void dropCouponIfInvalid(Cart cart) {
+    private void dropCouponIfInvalid(Cart cart, Pricing pricing) {
         if (cart.getCoupon() != null
-                && cart.getCoupon().validationError(cart.calculateSubtotal()).isPresent()) {
+                && cart.getCoupon().validationError(cart.calculateSubtotal(pricing)).isPresent()) {
             cart.setCoupon(null);
         }
     }

@@ -8,7 +8,9 @@ import br.com.ecommerce.backend.dto.SetActiveRequest;
 import br.com.ecommerce.backend.dto.UpdateProductRequest;
 import br.com.ecommerce.backend.entity.User;
 import br.com.ecommerce.backend.service.CatalogAdminService;
+import br.com.ecommerce.backend.service.Pricing;
 import jakarta.validation.Valid;
+import br.com.ecommerce.backend.service.PricingService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -30,32 +32,34 @@ import java.util.List;
 public class AdminProductController {
 
     private final CatalogAdminService catalogAdminService;
+    private final PricingService pricingService;
 
     @GetMapping
     public List<ProductResponse> list() {
-        return catalogAdminService.list().stream().map(ProductResponse::from).toList();
+        Pricing pricing = pricingService.current();
+        return catalogAdminService.list().stream().map(p -> ProductResponse.from(p, pricing)).toList();
     }
 
     @GetMapping("/{id}")
     public ProductResponse get(@PathVariable Long id) {
-        return ProductResponse.from(catalogAdminService.get(id));
+        return ProductResponse.from(catalogAdminService.get(id), pricingService.current());
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ProductResponse create(@AuthenticationPrincipal User admin,
                                   @Valid @RequestBody CreateProductRequest request) {
-        return ProductResponse.from(catalogAdminService.create(request, admin));
+        return ProductResponse.from(catalogAdminService.create(request, admin), pricingService.current());
     }
 
     @PutMapping("/{id}")
     public ProductResponse update(@PathVariable Long id, @Valid @RequestBody UpdateProductRequest request) {
-        return ProductResponse.from(catalogAdminService.update(id, request));
+        return ProductResponse.from(catalogAdminService.update(id, request), pricingService.current());
     }
 
     @PatchMapping("/{id}/active")
     public ProductResponse setActive(@PathVariable Long id, @Valid @RequestBody SetActiveRequest request) {
-        return ProductResponse.from(catalogAdminService.setActive(id, request.active()));
+        return ProductResponse.from(catalogAdminService.setActive(id, request.active()), pricingService.current());
     }
 
     @PostMapping("/{id}/variations")
@@ -63,6 +67,6 @@ public class AdminProductController {
     public ProductVariationResponse addVariation(@AuthenticationPrincipal User admin,
                                                  @PathVariable Long id,
                                                  @Valid @RequestBody CreateProductVariationRequest request) {
-        return ProductVariationResponse.from(catalogAdminService.addVariation(id, request, admin));
+        return ProductVariationResponse.from(catalogAdminService.addVariation(id, request, admin), pricingService.current());
     }
 }

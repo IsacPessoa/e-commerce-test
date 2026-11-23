@@ -47,7 +47,7 @@ public class CheckoutController {
         }
 
         List<CartItemResponse> items = checkout.cart().getItems().stream()
-                .map(CartItemResponse::from)
+                .map(i -> CartItemResponse.from(i, checkout.pricing()))
                 .toList();
         String couponCode = checkout.cart().getCoupon() == null ? null : checkout.cart().getCoupon().getCode();
 

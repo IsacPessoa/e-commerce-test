@@ -38,8 +38,10 @@ public record OrderResponse(
     }
 
 
+    /** unitPrice is what was charged; listPrice is the normal price at that moment (they differ on a promotion). */
     public record Item(Long productId, String productName, String sku, String size, String color,
-                       BigDecimal unitPrice, Integer quantity, BigDecimal subtotal, String imageUrl) {
+                       BigDecimal unitPrice, BigDecimal listPrice, String promotionName, Integer quantity,
+                       BigDecimal subtotal, String imageUrl) {
     }
 
     public record DeliveryAddress(String recipient, String cep, String street, String number,
@@ -62,7 +64,7 @@ public record OrderResponse(
         return new Item(
                 product == null ? null : product.getId(),
                 i.getProductName(), i.getSku(), i.getSize(), i.getColor(),
-                i.getUnitPrice(), i.getQuantity(),
+                i.getUnitPrice(), i.getListPrice(), i.getPromotionName(), i.getQuantity(),
                 i.getUnitPrice().multiply(BigDecimal.valueOf(i.getQuantity())),
                 product == null ? null : ImageResponse.urlOf(product.getMainImage()));
     }

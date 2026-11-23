@@ -10,6 +10,8 @@ import br.com.ecommerce.backend.entity.User;
 import br.com.ecommerce.backend.security.GuestTokens;
 import br.com.ecommerce.backend.service.CartOwner;
 import br.com.ecommerce.backend.service.CartService;
+import br.com.ecommerce.backend.service.Pricing;
+import br.com.ecommerce.backend.service.PricingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,6 +26,7 @@ import java.util.List;
 public class CartController {
 
     private final CartService cartService;
+    private final PricingService pricingService;
 
     @GetMapping
     public CartResponse getCart(CartOwner owner) {
@@ -72,12 +75,13 @@ public class CartController {
     }
 
     private CartResponse toResponse(Cart cart) {
+        Pricing pricing = pricingService.current();
         List<CartItemResponse> items = cart.getItems().stream()
-                .map(CartItemResponse::from)
+                .map(i -> CartItemResponse.from(i, pricing))
                 .toList();
 
-        BigDecimal subtotal = cart.calculateSubtotal();
-        BigDecimal discount = cart.calculateDiscount();
+        BigDecimal subtotal = cart.calculateSubtotal(pricing);
+        BigDecimal discount = cart.calculateDiscount(pricing);
         String couponCode = cart.getCoupon() == null ? null : cart.getCoupon().getCode();
 
         return new CartResponse(cart.getId(), items, subtotal, discount, subtotal.subtract(discount), couponCode);

@@ -77,6 +77,11 @@ public class OrderService {
         }
         Cart cart = checkout.cart();
 
+        // Never charge a different amount than the one shown: a promotion may have ended in the meantime.
+        if (request.expectedTotal() != null && request.expectedTotal().compareTo(checkout.total()) != 0) {
+            throw new ConflictException("Prices changed while you were checking out. Review the new total and try again");
+        }
+
         List<StockMovement> saleMovements = reserveStock(cart, user);
         consumeCoupon(cart);
 
@@ -285,7 +290,7 @@ public class OrderService {
         order.setCreatedAt(now);
         order.setUpdatedAt(now);
 
-        cart.getItems().forEach(item -> order.addItem(toOrderItem(item)));
+        cart.getItems().forEach(item -> order.addItem(toOrderItem(item, checkout.pricing())));
 
         order.addHistory(OrderStatus.PAID,
                 "Payment approved (" + payment.cardBrand() + " ****" + payment.cardLast4() + ")");
@@ -293,8 +298,9 @@ public class OrderService {
         return order;
     }
 
-    private OrderItem toOrderItem(CartItem cartItem) {
+    private OrderItem toOrderItem(CartItem cartItem, Pricing pricing) {
         ProductVariation variation = cartItem.getProductVariation();
+        Pricing.Price price = pricing.priceOf(variation);
 
         OrderItem item = new OrderItem();
         item.setProductVariation(variation);
@@ -302,7 +308,10 @@ public class OrderService {
         item.setSku(variation.getSku());
         item.setSize(variation.getSize());
         item.setColor(variation.getColor());
-        item.setUnitPrice(variation.getPrice());
+        // Both prices are frozen: what it costs normally, and what this customer was charged.
+        item.setUnitPrice(price.sale());
+        item.setListPrice(price.list());
+        item.setPromotionName(price.promotion() == null ? null : price.promotion().getName());
         item.setQuantity(cartItem.getQuantity());
         return item;
     }
