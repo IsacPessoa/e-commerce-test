@@ -1,4 +1,5 @@
-import { Link, useSearchParams } from 'react-router-dom'
+import type { MouseEvent } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import type { AdminOrderSummary, OrderStatus, Page } from '../../api/types'
 import { Alert, Button, Card, EmptyState, Loading, StatusBadge } from '../../components/ui'
 import { useFetch } from '../../hooks/useFetch'
@@ -9,12 +10,20 @@ const PAGE_SIZE = 20
 
 export default function AdminOrdersPage() {
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   const status = STATUSES.find((s) => s === params.get('status')) ?? null
   const page = Math.max(0, Number(params.get('page')) || 0)
 
   const query = new URLSearchParams({ page: String(page), size: String(PAGE_SIZE) })
   if (status) query.set('status', status)
   const { data, error, loading } = useFetch<Page<AdminOrderSummary>>(`/api/admin/orders?${query}`)
+
+  // The whole row opens the order (the "#id" text alone was a tiny click target). Real links and buttons inside
+  // keep their own behavior, so a click on them does not navigate twice.
+  function openRow(event: MouseEvent, id: number) {
+    if ((event.target as HTMLElement).closest('a, button')) return
+    navigate(`/admin/orders/${id}`)
+  }
 
   function go(next: { status?: OrderStatus | null; page?: number }) {
     const target = new URLSearchParams()
@@ -59,11 +68,16 @@ export default function AdminOrdersPage() {
                 <th className="px-4 py-3 font-medium">Itens</th>
                 <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 text-right font-medium">Total</th>
+                <th className="px-4 py-3" />
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {data.content.map((o) => (
-                <tr key={o.id} className="transition-colors hover:bg-sand/40">
+                <tr
+                  key={o.id}
+                  onClick={(e) => openRow(e, o.id)}
+                  className="cursor-pointer transition-colors hover:bg-sand/40"
+                >
                   <td className="px-4 py-3 font-medium">
                     <Link to={`/admin/orders/${o.id}`} className="hover:text-terra">
                       #{o.id}
@@ -84,6 +98,11 @@ export default function AdminOrdersPage() {
                     <StatusBadge status={o.status} />
                   </td>
                   <td className="px-4 py-3 text-right font-semibold whitespace-nowrap">{formatBRL(o.total)}</td>
+                  <td className="px-4 py-3 text-right">
+                    <Link to={`/admin/orders/${o.id}`}>
+                      <Button size="sm">Abrir</Button>
+                    </Link>
+                  </td>
                 </tr>
               ))}
             </tbody>

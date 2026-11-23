@@ -1,4 +1,5 @@
-import { Link, useSearchParams } from 'react-router-dom'
+import type { MouseEvent } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import type { Dashboard } from '../../api/types'
 import SalesChart from '../../components/SalesChart'
 import { Alert, Card, EmptyState, Loading, StatusBadge } from '../../components/ui'
@@ -60,10 +61,16 @@ function ActionLink({
 
 export default function AdminDashboardPage() {
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   const days = PERIODS.find((p) => p === Number(params.get('days'))) ?? 30
   const lowStock = LOW_STOCK_LIMITS.find((p) => p === Number(params.get('lowStock'))) ?? 5
 
   const { data, error, loading } = useFetch<Dashboard>(`/api/admin/dashboard?days=${days}&lowStock=${lowStock}`)
+
+  function openRow(event: MouseEvent, id: number) {
+    if ((event.target as HTMLElement).closest('a, button')) return
+    navigate(`/admin/orders/${id}`)
+  }
 
   function change(next: { days?: number; lowStock?: number }) {
     const target = new URLSearchParams()
@@ -246,7 +253,11 @@ export default function AdminDashboardPage() {
               <table className="mt-2 w-full min-w-[640px] text-left text-sm">
                 <tbody className="divide-y divide-line">
                   {data.recentOrders.map((o) => (
-                    <tr key={o.id} className="transition-colors hover:bg-sand/40">
+                    <tr
+                      key={o.id}
+                      onClick={(e) => openRow(e, o.id)}
+                      className="cursor-pointer transition-colors hover:bg-sand/40"
+                    >
                       <td className="px-5 py-3 font-medium">
                         <Link to={`/admin/orders/${o.id}`} className="hover:text-terra">
                           #{o.id}
