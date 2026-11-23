@@ -8,8 +8,8 @@ import ProductImage from '../components/ProductImage'
 import ShippingEstimate from '../components/ShippingEstimate'
 import SizeGuideModal from '../components/SizeGuideModal'
 import { Alert, Breadcrumb, Container, EmptyState, Loading } from '../components/ui'
-import { colorHex, colorsOf, findVariation, guideFor, priceRange, sizesOf, slugify } from '../lib/catalog'
-import { formatBRL } from '../lib/format'
+import { colorHex, colorsOf, effectivePrice, findVariation, guideFor, priceRange, sizesOf, slugify } from '../lib/catalog'
+import { Countdown, DiscountBadge, PriceTag } from '../components/PromoParts'
 
 function ProductDetail({ product, related }: { product: Product; related: Product[] }) {
   const navigate = useNavigate()
@@ -35,7 +35,10 @@ function ProductDetail({ product, related }: { product: Product; related: Produc
   const stock = variation?.stockQuantity ?? 0
   const qty = Math.max(1, Math.min(quantity, stock || 1))
   const range = priceRange(product)
-  const unitPrice = variation?.price ?? range.min
+  const unitPrice = variation ? effectivePrice(variation) : range.min
+  const listPrice = variation ? variation.price : range.listMin
+  const promotion = product.promotion
+  const { reload: reloadCatalog } = useCatalog()
 
   function chooseColor(next: string) {
     setColor(next)
@@ -114,10 +117,21 @@ function ProductDetail({ product, related }: { product: Product; related: Produc
               <h1 className="font-serif text-[clamp(38px,4vw,52px)] leading-none font-normal">{product.name}</h1>
             </div>
 
-            <div className="flex items-baseline gap-2.5">
+            <div className="flex flex-wrap items-baseline gap-2.5">
               {!variation && range.max > range.min && <span className="text-sm text-faint">a partir de</span>}
-              <span className="text-[28px] font-semibold">{formatBRL(unitPrice)}</span>
+              <PriceTag sale={unitPrice} list={promotion ? listPrice : undefined} saleClassName="text-[28px]" />
+              {promotion && <DiscountBadge percent={promotion.discountPercent} />}
             </div>
+            {promotion && (
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl bg-terra-soft px-4 py-3 text-[13px] text-[#a4512d]">
+                <span className="font-medium">{promotion.name}</span>
+                {promotion.endsAt && (
+                  <span>
+                    Termina em <Countdown endsAt={promotion.endsAt} onEnd={reloadCatalog} />
+                  </span>
+                )}
+              </div>
+            )}
 
             {colors.length > 0 && (
               <div className="flex flex-col gap-3">

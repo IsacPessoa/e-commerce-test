@@ -21,6 +21,9 @@ export default function AdminLayout() {
           <NavLink to="/admin/orders" className={tabClass}>
             Pedidos
           </NavLink>
+          <NavLink to="/admin/promotions" className={tabClass}>
+            Promoções
+          </NavLink>
           <NavLink to="/admin/coupons" className={tabClass}>
             Cupons
           </NavLink>

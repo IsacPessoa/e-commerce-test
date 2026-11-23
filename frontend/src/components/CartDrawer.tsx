@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../cart/useCart'
 import { formatBRL, variationLabel } from '../lib/format'
+import { PriceTag } from './PromoParts'
 import FreeShippingBar from './FreeShippingBar'
 import ProductImage from './ProductImage'
 import QuantityPill from './QuantityPill'
@@ -79,7 +80,11 @@ export default function CartDrawer() {
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <div className="flex justify-between gap-2">
                       <span className="text-sm font-medium">{item.productName}</span>
-                      <span className="text-sm font-semibold">{formatBRL(item.subtotal)}</span>
+                      <PriceTag
+                        sale={item.subtotal}
+                        list={item.listPrice * item.quantity}
+                        className="flex-none justify-end text-sm"
+                      />
                     </div>
                     <div className="text-[13px] text-faint">{variationLabel(item.size, item.color)}</div>
                     <div className="mt-auto flex items-center justify-between">

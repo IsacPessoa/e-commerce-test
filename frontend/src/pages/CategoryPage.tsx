@@ -10,6 +10,7 @@ import {
   colorHex,
   coverOf,
   compareSizes,
+  discountOf,
   priceRange,
   type Category,
 } from '../lib/catalog'
@@ -28,6 +29,7 @@ function CategoryView({ category }: { category: Category }) {
   const [size, setSize] = useState<string | null>(null)
   const [color, setColor] = useState<string | null>(null)
   const [sort, setSort] = useState('rel')
+  const [onlyOffers, setOnlyOffers] = useState(false)
 
   const copy = categoryCopy(category.slug)
   const sizes = [...new Set(category.products.flatMap((p) => activeVariations(p).map((v) => v.size)).filter((s): s is string => !!s))].sort(compareSizes)
@@ -37,17 +39,20 @@ function CategoryView({ category }: { category: Category }) {
   let list = category.products.filter(
     (p) =>
       priceTest(priceRange(p).min) &&
+      (!onlyOffers || !!p.promotion) &&
       (!size || activeVariations(p).some((v) => v.size === size)) &&
       (!color || activeVariations(p).some((v) => v.color === color)),
   )
   if (sort === 'asc') list = [...list].sort((a, b) => priceRange(a).min - priceRange(b).min)
   if (sort === 'desc') list = [...list].sort((a, b) => priceRange(b).min - priceRange(a).min)
+  if (sort === 'discount') list = [...list].sort((a, b) => discountOf(b) - discountOf(a))
 
-  const filterCount = [price !== 'all', size, color].filter(Boolean).length
+  const filterCount = [price !== 'all', size, color, onlyOffers].filter(Boolean).length
   const clear = () => {
     setPrice('all')
     setSize(null)
     setColor(null)
+    setOnlyOffers(false)
   }
 
   return (
@@ -75,6 +80,18 @@ function CategoryView({ category }: { category: Category }) {
               </button>
             )}
           </div>
+
+          {category.products.some((p) => p.promotion) && (
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+              <input
+                type="checkbox"
+                checked={onlyOffers}
+                onChange={(e) => setOnlyOffers(e.target.checked)}
+                className="h-4 w-4 accent-terra"
+              />
+              Somente ofertas
+            </label>
+          )}
 
           <div className="flex flex-col gap-2.5">
             <div className={FILTER_TITLE}>Preço</div>
@@ -149,6 +166,7 @@ function CategoryView({ category }: { category: Category }) {
               <option value="rel">Relevância</option>
               <option value="asc">Menor preço</option>
               <option value="desc">Maior preço</option>
+              <option value="discount">Maior desconto</option>
             </select>
           </div>
 

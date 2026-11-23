@@ -6,6 +6,8 @@ export interface Variation {
   price: number
   stockQuantity: number
   active: boolean
+  /** Price with the running promotion; null when none applies. This is what the customer pays. */
+  salePrice: number | null
 }
 
 export interface ProductPhoto {
@@ -24,6 +26,8 @@ export interface Product {
   createdAt: string
   variations: Variation[]
   images: ProductPhoto[]
+  /** The promotion running on this product right now. */
+  promotion: { id: number; name: string; discountPercent: number; endsAt: string | null } | null
 }
 
 export interface CartItem {
@@ -34,7 +38,11 @@ export interface CartItem {
   sku: string
   size: string | null
   color: string | null
+  /** What one unit costs now, promotion included. */
   unitPrice: number
+  /** The normal price; higher than unitPrice when a promotion applies. */
+  listPrice: number
+  promotionName: string | null
   quantity: number
   subtotal: number
   imageUrl: string | null
@@ -119,7 +127,11 @@ export interface OrderItem {
   sku: string
   size: string | null
   color: string | null
+  /** What was charged per unit. */
   unitPrice: number
+  /** The normal price at purchase time. */
+  listPrice: number
+  promotionName: string | null
   quantity: number
   subtotal: number
   imageUrl: string | null
@@ -270,4 +282,19 @@ export interface Dashboard {
     }[]
   }
   recentOrders: AdminOrderSummary[]
+}
+
+export type PromotionStatus = 'ACTIVE' | 'INACTIVE' | 'SCHEDULED' | 'ENDED'
+
+export interface AdminPromotion {
+  id: number
+  name: string
+  discountPercent: number
+  startsAt: string | null
+  endsAt: string | null
+  active: boolean
+  status: PromotionStatus
+  category: string | null
+  products: { id: number; name: string }[]
+  createdAt: string
 }

@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api, errorMessage } from '../api/client'
 import type { Order } from '../api/types'
 import ProductImage from '../components/ProductImage'
+import { PriceTag } from '../components/PromoParts'
 import TrackingCard from '../components/TrackingCard'
 import { Alert, Breadcrumb, Button, Card, Container, Loading, StatusBadge } from '../components/ui'
 import { useFetch } from '../hooks/useFetch'
@@ -81,7 +82,9 @@ export default function OrderDetailPage({ guest = false }: { guest?: boolean }) 
                   <span className="flex-1">
                     {item.quantity}x {item.productName}
                     <span className="block text-xs text-faint">
-                      {variationLabel(item.size, item.color)} · {item.sku} · {formatBRL(item.unitPrice)} cada
+                      {variationLabel(item.size, item.color)} · {item.sku} ·{' '}
+                      <PriceTag sale={item.unitPrice} list={item.listPrice} saleClassName="text-xs font-normal" /> cada
+                      {item.promotionName && <span className="text-terra"> · {item.promotionName}</span>}
                     </span>
                   </span>
                   <span className="font-medium">{formatBRL(item.subtotal)}</span>

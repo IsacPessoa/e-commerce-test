@@ -87,10 +87,36 @@ export const sizesOf = (product: Product) =>
 export const findVariation = (product: Product, color: string | null, size: string | null): Variation | undefined =>
   activeVariations(product).find((v) => (v.color ?? null) === color && (v.size ?? null) === size)
 
+/** What the customer pays for this variation: the promotional price when there is one. */
+export const effectivePrice = (v: Variation) => v.salePrice ?? v.price
+
+/**
+ * min/max are the prices the customer pays (so filters and sorting work on them). `listMin` is the normal price
+ * of the cheapest variation, to show struck through when the product is on sale.
+ */
 export function priceRange(product: Product) {
-  const prices = activeVariations(product).map((v) => v.price)
-  if (prices.length === 0) return { min: product.basePrice, max: product.basePrice }
-  return { min: Math.min(...prices), max: Math.max(...prices) }
+  const variations = activeVariations(product)
+  if (variations.length === 0) {
+    return { min: product.basePrice, max: product.basePrice, listMin: product.basePrice }
+  }
+  const prices = variations.map(effectivePrice)
+  const min = Math.min(...prices)
+  const cheapest = variations.find((v) => effectivePrice(v) === min)!
+  return { min, max: Math.max(...prices), listMin: cheapest.price }
+}
+
+/** How much the customer saves on the items thanks to promotions (list price minus what is charged). */
+export const promoSavings = (items: { listPrice: number; unitPrice: number; quantity: number }[]) =>
+  Math.round(items.reduce((sum, i) => sum + (i.listPrice - i.unitPrice) * i.quantity, 0) * 100) / 100
+
+export const discountOf = (product: Product) => product.promotion?.discountPercent ?? 0
+
+export const offersOf = (products: Product[]) => products.filter((p) => p.promotion)
+
+/** When the next running promotion ends (ISO), or null when none has an end date. */
+export function soonestEnd(products: Product[]): string | null {
+  const ends = products.map((p) => p.promotion?.endsAt).filter((e): e is string => !!e)
+  return ends.length === 0 ? null : ends.reduce((a, b) => (new Date(a) <= new Date(b) ? a : b))
 }
 
 /** Main photo of the first product that has one; used as the cover of a category. */

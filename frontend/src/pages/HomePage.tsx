@@ -4,7 +4,8 @@ import ProductCard from '../components/ProductCard'
 import ProductImage from '../components/ProductImage'
 import RemoteImage from '../components/RemoteImage'
 import { Alert, Container, Kicker, Loading } from '../components/ui'
-import { categoryCopy, coverOf } from '../lib/catalog'
+import { categoryCopy, coverOf, discountOf, offersOf, soonestEnd } from '../lib/catalog'
+import { Countdown } from '../components/PromoParts'
 
 const HERO_IMAGE =
   'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1000&h=900&fit=crop&crop=center&q=80'
@@ -18,7 +19,9 @@ function HeroFallback() {
 }
 
 export default function HomePage() {
-  const { categories, products, loading, error } = useCatalog()
+  const { categories, products, loading, error, reload } = useCatalog()
+  const offers = offersOf(products)
+  const ends = soonestEnd(offers)
 
   const first = categories[0]
   const second = categories.find((c) => c.slug === 'calcados') ?? categories[1]
@@ -60,6 +63,33 @@ export default function HomePage() {
       {error && <Alert type="error">Não foi possível carregar o catálogo: {error}</Alert>}
       {!loading && !error && products.length === 0 && (
         <Alert>Ainda não há produtos no catálogo.</Alert>
+      )}
+
+      {offers.length > 0 && (
+        <section className="flex flex-col gap-5">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <Kicker className="mb-1.5">Ofertas</Kicker>
+              <h2 className="font-serif text-[38px] leading-none font-normal">Ofertas da semana</h2>
+              {ends && (
+                <p className="mt-2 text-sm font-medium text-[#a4512d]">
+                  Termina em <Countdown endsAt={ends} onEnd={reload} />
+                </p>
+              )}
+            </div>
+            <Link to="/ofertas" className="text-sm text-forest hover:text-terra">
+              Ver todas as ofertas ({offers.length})
+            </Link>
+          </div>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-x-6 gap-y-7">
+            {[...offers]
+              .sort((a, b) => discountOf(b) - discountOf(a))
+              .slice(0, 4)
+              .map((product, index) => (
+                <ProductCard key={product.id} product={product} index={index} />
+              ))}
+          </div>
+        </section>
       )}
 
       {categories.length > 0 && (

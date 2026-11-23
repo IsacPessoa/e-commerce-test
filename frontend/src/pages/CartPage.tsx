@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../cart/useCart'
 import FreeShippingBar from '../components/FreeShippingBar'
 import ProductImage from '../components/ProductImage'
+import { PriceTag } from '../components/PromoParts'
+import { promoSavings } from '../lib/catalog'
 import QuantityPill from '../components/QuantityPill'
 import ShippingEstimate from '../components/ShippingEstimate'
 import { Alert, Button, Container, EmptyState, Loading } from '../components/ui'
@@ -61,7 +63,11 @@ export default function CartPage() {
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <div className="font-medium">{item.productName}</div>
                 <div className="text-[13px] text-faint">{variationLabel(item.size, item.color)}</div>
-                <div className="text-[13px] text-faint">{formatBRL(item.unitPrice)} cada</div>
+                <div className="flex flex-wrap items-baseline gap-x-2 text-[13px] text-faint">
+                  <PriceTag sale={item.unitPrice} list={item.listPrice} saleClassName="text-[13px] font-medium" />
+                  <span>cada</span>
+                  {item.promotionName && <span className="text-terra">· {item.promotionName}</span>}
+                </div>
                 <button
                   onClick={() => act(() => removeItem(item.id))}
                   disabled={busy}
@@ -90,6 +96,12 @@ export default function CartPage() {
             <span>Subtotal</span>
             <span>{formatBRL(cart.subtotal)}</span>
           </div>
+          {promoSavings(cart.items) > 0 && (
+            <div className="flex justify-between text-sm text-terra">
+              <span>Você economizou nas ofertas</span>
+              <span>{formatBRL(promoSavings(cart.items))}</span>
+            </div>
+          )}
           {cart.discount > 0 && (
             <div className="flex justify-between text-sm text-forest">
               <span>Desconto{cart.couponCode ? ` (${cart.couponCode})` : ''}</span>

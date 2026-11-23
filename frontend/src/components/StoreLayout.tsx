@@ -41,7 +41,8 @@ function Search() {
 
 export default function StoreLayout() {
   const { token, name, isAdmin, logout } = useAuth()
-  const { categories } = useCatalog()
+  const { categories, products } = useCatalog()
+  const hasOffers = products.some((p) => p.promotion)
   const { count, openDrawer } = useCart()
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -107,6 +108,11 @@ export default function StoreLayout() {
               {category.name}
             </NavLink>
           ))}
+          {hasOffers && (
+            <NavLink to="/ofertas" className={navClass}>
+              <span className="font-medium text-terra">Ofertas</span>
+            </NavLink>
+          )}
           {token && (
             <NavLink to="/orders" className={navClass}>
               Meus pedidos

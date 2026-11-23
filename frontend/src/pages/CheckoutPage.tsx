@@ -13,6 +13,7 @@ import type {
 import { useAuth } from '../auth/useAuth'
 import { useCart } from '../cart/useCart'
 import ProductImage from '../components/ProductImage'
+import { PriceTag } from '../components/PromoParts'
 import { Alert, Button, Container, EmptyState, Field, Loading } from '../components/ui'
 import { useFetch } from '../hooks/useFetch'
 import { formatBRL, formatCep, formatDays, maskCep, SHIPPING_LABEL, variationLabel } from '../lib/format'
@@ -282,9 +283,10 @@ export default function CheckoutPage() {
               address: { ...guestAddress, label: null, complement: guestAddress.complement || null },
               guest: { name: contact.name.trim(), email: contact.email.trim() },
               shippingMethod: method,
+              expectedTotal: summary.data?.total,
               payment,
             }
-          : { addressId, shippingMethod: method, payment }
+          : { addressId, shippingMethod: method, expectedTotal: summary.data?.total, payment }
       const order = await api<Order>('/api/orders', { body })
       // A visitor has no "my orders": the signed link is how they get back to this order.
       navigate(order.accessToken ? `/pedido/${order.accessToken}/confirmado` : `/orders/${order.id}/confirmed`)
@@ -529,7 +531,12 @@ export default function CheckoutPage() {
                     {item.productName}
                     <div className="text-xs text-faint">{variationLabel(item.size, item.color)}</div>
                   </div>
-                  <div className="text-sm font-medium">{formatBRL(item.subtotal)}</div>
+                  <PriceTag
+                    sale={item.subtotal}
+                    list={item.listPrice * item.quantity}
+                    className="flex-none justify-end text-right text-sm"
+                    saleClassName="font-medium"
+                  />
                 </div>
               ))}
               <div className="flex justify-between border-t border-line pt-3.5 text-sm text-muted">

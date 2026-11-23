@@ -9,6 +9,8 @@ import AdminCouponsPage from './pages/admin/AdminCouponsPage'
 import AdminLayout from './pages/admin/AdminLayout'
 import AdminOrderPage from './pages/admin/AdminOrderPage'
 import AdminOrdersPage from './pages/admin/AdminOrdersPage'
+import AdminPromotionPage from './pages/admin/AdminPromotionPage'
+import AdminPromotionsPage from './pages/admin/AdminPromotionsPage'
 import AdminProductPage from './pages/admin/AdminProductPage'
 import AdminProductsPage from './pages/admin/AdminProductsPage'
 import AuthPage from './pages/AuthPage'
@@ -17,6 +19,7 @@ import CategoryPage from './pages/CategoryPage'
 import CheckoutPage from './pages/CheckoutPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import HomePage from './pages/HomePage'
+import OffersPage from './pages/OffersPage'
 import OrderConfirmedPage from './pages/OrderConfirmedPage'
 import OrderDetailPage from './pages/OrderDetailPage'
 import OrdersPage from './pages/OrdersPage'
@@ -44,6 +47,7 @@ export default function App() {
         <Route index element={<HomePage />} />
         <Route path="/c/:slug" element={<CategoryPage />} />
         <Route path="/busca" element={<SearchPage />} />
+        <Route path="/ofertas" element={<OffersPage />} />
         <Route path="/p/:id" element={<ProductPage />} />
         <Route path="/cart" element={<CartPage />} />
 
@@ -71,6 +75,9 @@ export default function App() {
             <Route path="products/:id" element={<AdminProductPage />} />
             <Route path="orders" element={<AdminOrdersPage />} />
             <Route path="orders/:id" element={<AdminOrderPage />} />
+            <Route path="promotions" element={<AdminPromotionsPage />} />
+            <Route path="promotions/new" element={<AdminPromotionPage />} />
+            <Route path="promotions/:id" element={<AdminPromotionPage />} />
             <Route path="coupons" element={<AdminCouponsPage />} />
             <Route path="coupons/new" element={<AdminCouponPage />} />
             <Route path="coupons/:id" element={<AdminCouponPage />} />

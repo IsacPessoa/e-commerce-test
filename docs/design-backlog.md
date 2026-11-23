@@ -28,11 +28,10 @@ Legenda de esforço: **P** (pequeno, até meio dia), **M** (médio, 1 a 2 dias),
   - Fotos órfãs: se o processo cair entre gravar o arquivo e confirmar a transação, sobra um arquivo sem linha no banco (limpeza periódica comparando disco x tabela).
   - A lista de pedidos (`OrderSummaryResponse`) não traz foto.
 
-### 2. Promoções e ofertas (esforço G)
-- **Design**: preço "de/por", selo `-X%`, página **Ofertas**, seção "Ofertas da semana" na home com **contagem regressiva**, filtro "Somente ofertas", ordenação "Maior desconto".
-- **Hoje**: nada. Só existe cupom.
-- **Falta**: modelo de preço promocional (por exemplo `compare_at_price` na variação, ou tabela `promotions` com início/fim e escopo produto/categoria), cálculo do desconto percentual, endpoint de ofertas, data de término da semana. O pedido precisa **congelar** o preço original e o promocional. Definir a regra de **cumulatividade com cupom**.
-- **Depende de**: nada (o item 1 já foi feito). É o "resto do Marco 5".
+### 2. Promoções e ofertas ✅ feito (restam detalhes)
+- **Feito**: tabela `promotions` (nome, **% de desconto de 1 a 90**, início e fim opcionais, ativa/desativada) valendo para **produtos escolhidos e/ou uma categoria inteira**. O preço de venda é **calculado na hora** a partir do preço de tabela (nada copiado para as variações, então não há agendador nem dado velho quando o prazo vira). Se várias promoções cobrem o mesmo produto, **vale a de maior desconto** (não se somam; empate: a que termina antes). Vitrine: preço riscado, selo `−X%`, faixa com **contagem regressiva** no produto (quando falta menos de uma semana), página **/ofertas** (ordenar por maior desconto / preço), seção "Ofertas da semana" na home, link "Ofertas" no menu (só aparece quando há oferta), filtro **"Somente ofertas"** e ordenação "Maior desconto" nas categorias. Sacola, resumo do checkout e pedido mostram o preço normal riscado e "Você economizou". Admin: aba **Promoções** (criar, editar, agendar, ativar/desativar, excluir).
+- **Regras**: o **cupom incide sobre o subtotal já com a promoção** (acumulam). O **pedido congela** o preço de tabela, o preço pago e o nome da promoção por item (`list_price`, `unit_price`, `promotion_name`), então excluir ou encerrar a promoção não muda pedidos antigos. O checkout manda o **total que o cliente viu** (`expectedTotal`); se um preço mudou no meio (promoção acabou), o servidor recusa com 409 em vez de cobrar outro valor.
+- **Falta**: desconto em **valor fixo** (R$) e "leve 3 pague 2"; promoção por **variação** (hoje é por produto); promoção só para quem tem cupom/conta; **preço mínimo/margem** (nada impede 90% abaixo do custo); relatório de vendas por promoção no Resumo; "mais barato nos últimos 30 dias" (exigência legal de alguns mercados para anunciar desconto).
 
 ### 3. Telas de administração ✅ feito (restam promoções, categorias e cupons)
 - **Feito (passo 4 do admin)**: `/admin` (só para ADMIN; o backend continua sendo a barreira real) com:

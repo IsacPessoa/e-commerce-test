@@ -92,6 +92,12 @@ export default function AdminProductsPage() {
                             {p.category || 'Sem categoria'} · {p.variations.length}{' '}
                             {p.variations.length === 1 ? 'variação' : 'variações'}
                           </span>
+                          {p.promotion && (
+                            <span className="mt-0.5 inline-block rounded-full bg-terra-soft px-2 py-0.5 text-[11px] font-semibold text-[#a4512d]">
+                              −{p.promotion.discountPercent.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% ·{' '}
+                              {p.promotion.name}
+                            </span>
+                          )}
                         </span>
                       </Link>
                     </td>

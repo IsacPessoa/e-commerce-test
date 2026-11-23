@@ -1,11 +1,11 @@
 import { Link } from 'react-router-dom'
 import type { Product } from '../api/types'
 import { colorHex, colorsOf, isSoldOut, priceRange } from '../lib/catalog'
-import { formatBRL } from '../lib/format'
+import { DiscountBadge, PriceTag } from './PromoParts'
 import ProductImage from './ProductImage'
 
 export default function ProductCard({ product, index = 0 }: { product: Product; index?: number }) {
-  const { min, max } = priceRange(product)
+  const { min, max, listMin } = priceRange(product)
   const soldOut = isSoldOut(product)
   const colors = colorsOf(product)
 
@@ -22,6 +22,9 @@ export default function ProductCard({ product, index = 0 }: { product: Product; 
             Esgotado
           </span>
         )}
+        {product.promotion && !soldOut && (
+          <DiscountBadge percent={product.promotion.discountPercent} className="absolute top-3 left-3" />
+        )}
       </div>
       <div className="flex h-3 gap-1.5">
         {colors.map((color) => (
@@ -36,7 +39,7 @@ export default function ProductCard({ product, index = 0 }: { product: Product; 
       <div className="text-[15px] font-medium">{product.name}</div>
       <div className="flex items-baseline gap-1.5">
         {max > min && <span className="text-[13px] text-faint">a partir de</span>}
-        <span className="font-semibold">{formatBRL(min)}</span>
+        <PriceTag sale={min} list={product.promotion ? listMin : undefined} />
       </div>
     </Link>
   )
