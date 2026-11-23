@@ -53,6 +53,10 @@ export const STOCK_REASON_LABEL: Record<StockReason, string> = {
   CANCELLATION: 'Cancelamento',
 }
 
+/** "2026-11-23" -> "23/11". Parsed as local noon so a time zone shift can never move the day. */
+export const formatDayMonth = (isoDate: string) =>
+  new Date(`${isoDate}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+
 export const COUPON_STATUS_LABEL: Record<CouponStatus, string> = {
   ACTIVE: 'Ativo',
   INACTIVE: 'Inativo',

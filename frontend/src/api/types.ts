@@ -235,3 +235,39 @@ export interface Coupon {
   status: CouponStatus
   createdAt: string
 }
+
+export interface Dashboard {
+  days: number
+  from: string
+  to: string
+  sales: {
+    revenue: number
+    orders: number
+    averageTicket: number
+    previousRevenue: number
+    previousOrders: number
+    /** Null when the previous period had no sales. */
+    revenueChangePct: number | null
+    ordersChangePct: number | null
+  }
+  today: { revenue: number; orders: number }
+  pending: { toProcess: number; toShip: number; inTransit: number; stalled: number }
+  newCustomers: number
+  canceledOrders: number
+  daily: { date: string; revenue: number; orders: number }[]
+  topProducts: { productId: number; name: string; units: number; revenue: number }[]
+  lowStock: {
+    threshold: number
+    total: number
+    items: {
+      variationId: number
+      productId: number
+      productName: string
+      sku: string
+      size: string | null
+      color: string | null
+      stock: number
+    }[]
+  }
+  recentOrders: AdminOrderSummary[]
+}

@@ -1,9 +1,10 @@
-import { Link, Navigate, Route, Routes } from 'react-router-dom'
+import { Link, Route, Routes } from 'react-router-dom'
 import RequireAdmin from './components/RequireAdmin'
 import RequireAuth from './components/RequireAuth'
 import StoreLayout from './components/StoreLayout'
 import { Container, EmptyState } from './components/ui'
 import AdminCouponPage from './pages/admin/AdminCouponPage'
+import AdminDashboardPage from './pages/admin/AdminDashboardPage'
 import AdminCouponsPage from './pages/admin/AdminCouponsPage'
 import AdminLayout from './pages/admin/AdminLayout'
 import AdminOrderPage from './pages/admin/AdminOrderPage'
@@ -64,7 +65,7 @@ export default function App() {
 
         <Route path="/admin" element={<RequireAdmin />}>
           <Route element={<AdminLayout />}>
-            <Route index element={<Navigate to="products" replace />} />
+            <Route index element={<AdminDashboardPage />} />
             <Route path="products" element={<AdminProductsPage />} />
             <Route path="products/new" element={<AdminProductPage />} />
             <Route path="products/:id" element={<AdminProductPage />} />

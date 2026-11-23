@@ -36,6 +36,7 @@ Legenda de esforço: **P** (pequeno, até meio dia), **M** (médio, 1 a 2 dias),
 
 ### 3. Telas de administração ✅ feito (restam promoções, categorias e cupons)
 - **Feito (passo 4 do admin)**: `/admin` (só para ADMIN; o backend continua sendo a barreira real) com:
+  - **Resumo** (`/admin`, `GET /api/admin/dashboard?days=&lowStock=`): vendas de hoje e dos últimos 7, 30 ou 90 dias com a variação contra o período anterior, pedidos, ticket médio, clientes novos e cancelados, gráfico de vendas por dia, o que precisa de atenção (pagos a separar, em separação a enviar, a caminho, parados há mais de 48 h, cada um com atalho para a lista de pedidos filtrada), os 5 mais vendidos e o estoque baixo (limite escolhível). "Vendas" são os pedidos **não cancelados**, pelo valor total (com frete). O dia vale pelo relógio do servidor.
   - **Produtos**: lista com foto, faixa de preço, estoque total, nº de fotos, ativar/desativar e filtro; criar produto com variações e estoque inicial; editar dados; editar variação (SKU, cor, tamanho, preço), ativar/desativar, adicionar variação.
   - **Estoque**: painel por variação com reposição, perda e correção (sempre como movimentação no ledger) e o histórico com autor, observação e link para o pedido.
   - **Fotos**: envio (várias de uma vez, texto alternativo opcional), reordenar (a primeira é a principal) e remover.

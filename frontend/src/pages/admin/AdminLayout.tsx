@@ -12,6 +12,9 @@ export default function AdminLayout() {
       <div className="flex flex-col gap-3">
         <Kicker>Administração</Kicker>
         <nav aria-label="Administração" className="flex gap-6 border-b border-line">
+          <NavLink to="/admin" end className={tabClass}>
+            Resumo
+          </NavLink>
           <NavLink to="/admin/products" className={tabClass}>
             Produtos
           </NavLink>
