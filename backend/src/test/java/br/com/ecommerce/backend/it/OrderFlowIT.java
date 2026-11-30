@@ -200,7 +200,9 @@ class OrderFlowIT extends AbstractIT {
         assertThat(adminStatus(id, map("status", "SHIPPED", "carrier", "Correios", "trackingCode", "AA123456789BR")).status())
                 .as("PAID -> SHIPPED skips a step").isEqualTo(409);
         assertThat(adminStatus(id, map("status", "DELIVERED")).status()).isEqualTo(409);
-        assertThat(adminStatus(id, map("status", "PAID")).status()).isEqualTo(409);
+        assertThat(adminStatus(id, map("status", "PAID")).status())
+                .as("only the payment provider can mark an order as paid").isEqualTo(400);
+        assertThat(adminStatus(id, map("status", "AWAITING_PAYMENT")).status()).isEqualTo(409);
         assertThat(adminStatus(id, map("status", "PROCESSING")).status()).isEqualTo(200);
         assertThat(adminStatus(id, map("status", "PROCESSING")).status()).as("same status again").isEqualTo(409);
 
@@ -209,7 +211,7 @@ class OrderFlowIT extends AbstractIT {
                 .as("a shipped order cannot be canceled").isEqualTo(409);
         assertThat(adminStatus(id, map("status", "CANCELED")).status()).isEqualTo(409);
         assertThat(adminStatus(id, map("status", "DELIVERED")).status()).isEqualTo(200);
-        for (String status : List.of("PAID", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELED")) {
+        for (String status : List.of("AWAITING_PAYMENT", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELED")) {
             Object body = status.equals("SHIPPED")
                     ? map("status", status, "carrier", "Correios", "trackingCode", "AA123456789BR")
                     : map("status", status);

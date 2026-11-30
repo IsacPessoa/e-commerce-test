@@ -10,6 +10,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 class OrderStatusTest {
 
     @Test
+    void anUnpaidOrderCanOnlyBePaidOrCanceled() {
+        assertThat(allowedFrom(OrderStatus.AWAITING_PAYMENT))
+                .containsExactlyInAnyOrder(OrderStatus.PAID, OrderStatus.CANCELED);
+    }
+
+    @Test
+    void nothingGoesBackToAwaitingPayment() {
+        for (OrderStatus from : OrderStatus.values()) {
+            assertThat(from.canTransitionTo(OrderStatus.AWAITING_PAYMENT)).as("from %s", from).isFalse();
+        }
+    }
+
+    @Test
     void allowsOnlyTheExpectedTransitions() {
         assertThat(allowedFrom(OrderStatus.PAID))
                 .containsExactlyInAnyOrder(OrderStatus.PROCESSING, OrderStatus.CANCELED);

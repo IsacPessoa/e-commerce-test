@@ -55,7 +55,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @Query("""
             select coalesce(sum(o.total), 0) as revenue, count(o) as orders
             from Order o
-            where o.status <> br.com.ecommerce.backend.entity.OrderStatus.CANCELED
+            where o.status not in (br.com.ecommerce.backend.entity.OrderStatus.CANCELED,
+                                   br.com.ecommerce.backend.entity.OrderStatus.AWAITING_PAYMENT)
               and o.createdAt >= :from and o.createdAt < :to
             """)
     SalesTotals salesBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
@@ -63,7 +64,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @Query("""
             select cast(o.createdAt as LocalDate) as day, sum(o.total) as revenue, count(o) as orders
             from Order o
-            where o.status <> br.com.ecommerce.backend.entity.OrderStatus.CANCELED
+            where o.status not in (br.com.ecommerce.backend.entity.OrderStatus.CANCELED,
+                                   br.com.ecommerce.backend.entity.OrderStatus.AWAITING_PAYMENT)
               and o.createdAt >= :from and o.createdAt < :to
             group by cast(o.createdAt as LocalDate)
             order by cast(o.createdAt as LocalDate)
@@ -80,6 +82,19 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     @EntityGraph(attributePaths = "user")
     Page<Order> findByStatus(OrderStatus status, Pageable pageable);
+
+    /** The order a payment notification is about. Not locked: the caller locks it by id afterwards. */
+    @Query("select o.id from Order o where o.paymentTransactionId = :reference")
+    Optional<Long> findIdByPaymentReference(@Param("reference") String reference);
+
+    /** Orders whose payment window has closed and that nobody paid. */
+    @Query("""
+            select o.id from Order o
+            where o.status = br.com.ecommerce.backend.entity.OrderStatus.AWAITING_PAYMENT
+              and o.paymentExpiresAt < :now
+            order by o.id
+            """)
+    List<Long> findExpiredAwaitingPayment(@Param("now") LocalDateTime now);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from Order o where o.id = :id")

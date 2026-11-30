@@ -69,8 +69,36 @@ public class Order {
     @Column(name = "tracking_url")
     private String trackingUrl;
 
+    /** Reference of the payment at the provider (a Stripe PaymentIntent id, or a simulated one). */
     @Column(name = "payment_transaction_id")
     private String paymentTransactionId;
+
+    @Column(name = "payment_provider")
+    private String paymentProvider;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_method")
+    private PaymentMethod paymentMethod;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_status")
+    private PaymentStatus paymentStatus;
+
+    /** "Pix copia e cola" while the payment is pending. */
+    @Column(name = "payment_pix_code")
+    private String paymentPixCode;
+
+    /** What the browser needs to confirm a card with the provider; dropped as soon as the payment settles. */
+    @Column(name = "payment_client_secret")
+    private String paymentClientSecret;
+
+    /** Last reason a card attempt was refused, so the customer can try again. */
+    @Column(name = "payment_failure")
+    private String paymentFailure;
+
+    /** An order that is still waiting is canceled after this moment. */
+    @Column(name = "payment_expires_at")
+    private LocalDateTime paymentExpiresAt;
 
     @Column(name = "payment_card_brand")
     private String paymentCardBrand;
@@ -91,6 +119,10 @@ public class Order {
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("createdAt ASC, id ASC")
     private List<OrderStatusHistory> history = new ArrayList<>();
+
+    public boolean isAwaitingPayment() {
+        return status == OrderStatus.AWAITING_PAYMENT;
+    }
 
     public boolean isGuest() {
         return user == null;

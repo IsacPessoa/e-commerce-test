@@ -2,87 +2,86 @@ package br.com.ecommerce.backend.service;
 
 import br.com.ecommerce.backend.client.PaymentGateway;
 import br.com.ecommerce.backend.dto.PaymentRequest;
-import br.com.ecommerce.backend.dto.PaymentResult;
+import br.com.ecommerce.backend.entity.Order;
+import br.com.ecommerce.backend.entity.PaymentMethod;
 import br.com.ecommerce.backend.exception.InvalidPaymentException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.time.YearMonth;
+import java.time.LocalDateTime;
+import java.util.Set;
 
+/** The shop's view of the payment provider: what is offered, how long an unpaid order is held, and the calls we make. */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class PaymentService {
 
-    private final PaymentGateway paymentGateway;
+    private final PaymentGateway gateway;
 
-    public PaymentResult charge(BigDecimal amount, PaymentRequest card) {
-        if (amount == null || amount.signum() <= 0) {
+    @Value("${app.payment.expiry-minutes:30}")
+    private int expiryMinutes;
+
+    @Value("${app.payment.stripe.publishable-key:}")
+    private String publishableKey;
+
+    public String provider() {
+        return gateway.name();
+    }
+
+    public Set<PaymentMethod> methods() {
+        return gateway.methods();
+    }
+
+    public int expiryMinutes() {
+        return expiryMinutes;
+    }
+
+    /** Public by design: the browser needs it to start Stripe.js. It is never the secret key. */
+    public String publishableKey() {
+        return "STRIPE".equals(gateway.name()) ? publishableKey : null;
+    }
+
+    public LocalDateTime expiryFrom(LocalDateTime now) {
+        return now.plusMinutes(expiryMinutes);
+    }
+
+    public PaymentGateway.Intent start(Order order, PaymentRequest request) {
+        PaymentMethod method = request.methodOrDefault();
+        if (!gateway.methods().contains(method)) {
+            throw new InvalidPaymentException("Payment method " + method + " is not available");
+        }
+        if (order.getTotal() == null || order.getTotal().signum() <= 0) {
             throw new InvalidPaymentException("Payment amount must be greater than zero");
         }
-
-        String cardNumber = card.cardNumber().replace(" ", "");
-
-        if (!cardNumber.matches("\\d{13,19}") || !passesLuhn(cardNumber)) {
-            throw new InvalidPaymentException("Invalid card number");
-        }
-        if (isExpired(card.expiry())) {
-            throw new InvalidPaymentException("Card has expired");
-        }
-
-        PaymentGateway.Charge charge = paymentGateway.charge(amount, cardNumber);
-
-        return new PaymentResult(
-                charge.status(),
-                charge.transactionId(),
-                detectBrand(cardNumber),
-                cardNumber.substring(cardNumber.length() - 4),
-                amount,
-                charge.declineReason());
+        return gateway.create(new PaymentGateway.NewPayment(
+                order.getId(), order.getTotal(), method, "Ateliê order PED-" + order.getId(),
+                order.getPaymentExpiresAt(), request));
     }
 
-    public String refund(String transactionId, BigDecimal amount) {
-        if (transactionId == null || transactionId.isBlank() || amount == null || amount.signum() <= 0) {
-            throw new InvalidPaymentException("A refund needs a transaction and a positive amount");
-        }
-        return paymentGateway.refund(transactionId, amount);
+    public PaymentGateway.CardDetails cardDetails(String reference) {
+        return gateway.cardDetails(reference);
     }
 
-    private boolean passesLuhn(String number) {
-        int sum = 0;
-        boolean doubleDigit = false;
-
-        for (int i = number.length() - 1; i >= 0; i--) {
-            int digit = number.charAt(i) - '0';
-            if (doubleDigit) {
-                digit *= 2;
-                if (digit > 9) {
-                    digit -= 9;
-                }
-            }
-            sum += digit;
-            doubleDigit = !doubleDigit;
+    /** Drops a payment nobody completed. A failure here must never stop the order from being canceled. */
+    public void cancel(String reference) {
+        if (reference == null || reference.isBlank()) {
+            return;
         }
-
-        return sum % 10 == 0;
+        try {
+            gateway.cancel(reference);
+        } catch (RuntimeException ex) {
+            log.warn("Could not cancel payment {}: {}", reference, ex.getMessage());
+        }
     }
 
-    private boolean isExpired(String expiry) {
-        int month = Integer.parseInt(expiry.substring(0, 2));
-        int year = 2000 + Integer.parseInt(expiry.substring(3, 5));
-        return YearMonth.now().isAfter(YearMonth.of(year, month));
-    }
-
-    private String detectBrand(String number) {
-        if (number.startsWith("4")) {
-            return "VISA";
+    public String refund(String reference, BigDecimal amount) {
+        if (reference == null || reference.isBlank() || amount == null || amount.signum() <= 0) {
+            throw new InvalidPaymentException("A refund needs a payment and a positive amount");
         }
-        if (number.matches("^5[1-5].*")) {
-            return "MASTERCARD";
-        }
-        if (number.matches("^3[47].*")) {
-            return "AMEX";
-        }
-        return "OTHER";
+        return gateway.refund(reference, amount);
     }
 }

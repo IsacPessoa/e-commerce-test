@@ -3,6 +3,8 @@ package br.com.ecommerce.backend.dto;
 import br.com.ecommerce.backend.entity.Order;
 import br.com.ecommerce.backend.entity.OrderItem;
 import br.com.ecommerce.backend.entity.OrderStatus;
+import br.com.ecommerce.backend.entity.PaymentMethod;
+import br.com.ecommerce.backend.entity.PaymentStatus;
 import br.com.ecommerce.backend.entity.Product;
 import br.com.ecommerce.backend.entity.ShippingAddress;
 import br.com.ecommerce.backend.entity.ShippingMethod;
@@ -52,7 +54,13 @@ public record OrderResponse(
     public record Shipment(String carrier, String trackingCode, String trackingUrl) {
     }
 
-    public record Payment(String transactionId, String cardBrand, String cardLast4) {
+    /**
+     * {@code clientSecret} (a card waiting for the browser to confirm it with the provider), {@code pixCode} and
+     * {@code expiresAt} are only present while the payment is pending.
+     */
+    public record Payment(String transactionId, PaymentMethod method, PaymentStatus status, String cardBrand,
+                          String cardLast4, String pixCode, String clientSecret, LocalDateTime expiresAt,
+                          String failure) {
     }
 
     public record Event(OrderStatus status, String note, LocalDateTime at) {
@@ -67,6 +75,16 @@ public record OrderResponse(
                 i.getUnitPrice(), i.getListPrice(), i.getPromotionName(), i.getQuantity(),
                 i.getUnitPrice().multiply(BigDecimal.valueOf(i.getQuantity())),
                 product == null ? null : ImageResponse.urlOf(product.getMainImage()));
+    }
+
+    private static Payment paymentOf(Order order) {
+        boolean pending = order.getPaymentStatus() == PaymentStatus.PENDING;
+        return new Payment(order.getPaymentTransactionId(), order.getPaymentMethod(), order.getPaymentStatus(),
+                order.getPaymentCardBrand(), order.getPaymentCardLast4(),
+                pending ? order.getPaymentPixCode() : null,
+                pending ? order.getPaymentClientSecret() : null,
+                pending ? order.getPaymentExpiresAt() : null,
+                order.getPaymentFailure());
     }
 
     public static OrderResponse from(Order order) {
@@ -96,7 +114,7 @@ public record OrderResponse(
                 order.getShippingPrice(),
                 order.getShippingDays(),
                 order.getTotal(),
-                new Payment(order.getPaymentTransactionId(), order.getPaymentCardBrand(), order.getPaymentCardLast4()),
+                paymentOf(order),
                 timeline,
                 order.getTrackingCode() == null ? null
                         : new Shipment(order.getCarrier(), order.getTrackingCode(), order.getTrackingUrl()),

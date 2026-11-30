@@ -19,7 +19,8 @@ public interface OrderItemRepository extends JpaRepository<OrderItem, Long> {
             join oi.order o
             join oi.productVariation v
             join v.product p
-            where o.status <> br.com.ecommerce.backend.entity.OrderStatus.CANCELED
+            where o.status not in (br.com.ecommerce.backend.entity.OrderStatus.CANCELED,
+                                   br.com.ecommerce.backend.entity.OrderStatus.AWAITING_PAYMENT)
               and o.createdAt >= :from and o.createdAt < :to
             group by p.id, p.name
             order by sum(oi.quantity) desc, sum(oi.unitPrice * oi.quantity) desc, p.id asc

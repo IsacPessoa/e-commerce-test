@@ -1,7 +1,7 @@
 package br.com.ecommerce.backend.service;
 
 import br.com.ecommerce.backend.dto.GuestContact;
-import br.com.ecommerce.backend.dto.PaymentResult;
+import br.com.ecommerce.backend.client.PaymentGateway;
 import br.com.ecommerce.backend.dto.UpdateOrderStatusRequest;
 import br.com.ecommerce.backend.dto.UpdateTrackingRequest;
 import br.com.ecommerce.backend.dto.PlaceOrderRequest;
@@ -10,12 +10,14 @@ import br.com.ecommerce.backend.entity.CartItem;
 import br.com.ecommerce.backend.entity.Order;
 import br.com.ecommerce.backend.entity.OrderItem;
 import br.com.ecommerce.backend.entity.OrderStatus;
+import br.com.ecommerce.backend.entity.PaymentMethod;
 import br.com.ecommerce.backend.entity.PaymentStatus;
 import br.com.ecommerce.backend.entity.ProductVariation;
 import br.com.ecommerce.backend.entity.ShippingAddress;
 import br.com.ecommerce.backend.entity.StockMovement;
 import br.com.ecommerce.backend.entity.StockReason;
 import br.com.ecommerce.backend.entity.User;
+import br.com.ecommerce.backend.event.OrderAwaitingPaymentEvent;
 import br.com.ecommerce.backend.event.OrderPlacedEvent;
 import br.com.ecommerce.backend.event.OrderStatusChangedEvent;
 import br.com.ecommerce.backend.exception.BadRequestException;
@@ -85,20 +87,32 @@ public class OrderService {
         List<StockMovement> saleMovements = reserveStock(cart, user);
         consumeCoupon(cart);
 
-        PaymentResult payment = paymentService.charge(checkout.total(), request.payment());
-        if (payment.status() == PaymentStatus.DECLINED) {
-            throw new PaymentDeclinedException(payment.declineReason());
-        }
+        // The order exists *before* the provider is called: the payment refers to it, and the provider's
+        // notification must find it. If anything below fails, the whole transaction (stock included) rolls back.
+        PaymentMethod method = request.payment().methodOrDefault();
+        Order order = buildOrder(user, guest, checkout, method);
+        Order saved = orderRepository.saveAndFlush(order);
 
-        Order order = buildOrder(user, guest, checkout, payment);
+        PaymentGateway.Intent intent = paymentService.start(saved, request.payment());
+        if (intent.outcome() == PaymentGateway.Outcome.DECLINED) {
+            throw new PaymentDeclinedException(intent.declineReason());
+        }
+        saved.setPaymentTransactionId(intent.reference());
+
+        if (intent.outcome() == PaymentGateway.Outcome.SUCCEEDED) {
+            settlePaid(saved, intent.card());
+        } else {
+            saved.setPaymentClientSecret(intent.clientSecret());
+            saved.setPaymentPixCode(intent.pixCode());
+            saved.addHistory(OrderStatus.AWAITING_PAYMENT, "Waiting for payment (" + method + ")");
+            eventPublisher.publishEvent(new OrderAwaitingPaymentEvent(saved.getId()));
+        }
 
         cart.getItems().clear();
         cart.setCoupon(null);
         cart.setUpdatedAt(LocalDateTime.now());
 
-        Order saved = orderRepository.save(order);
         saleMovements.forEach(movement -> movement.setOrder(saved));
-        eventPublisher.publishEvent(new OrderPlacedEvent(saved.getId()));
         return saved;
     }
 
@@ -160,6 +174,9 @@ public class OrderService {
     @Transactional
     public Order updateStatus(User actor, Long id, UpdateOrderStatusRequest request) {
         OrderStatus target = request.status();
+        if (target == OrderStatus.PAID) {
+            throw new BadRequestException("Payments are confirmed by the payment provider, not by hand");
+        }
         String note = request.note();
         boolean hasTracking = notBlank(request.carrier()) || notBlank(request.trackingCode())
                 || notBlank(request.trackingUrl());
@@ -240,9 +257,68 @@ public class OrderService {
             couponRepository.releaseUse(order.getCouponCode());
         }
 
-        String refundId = paymentService.refund(order.getPaymentTransactionId(), order.getTotal());
+        String note;
+        if (order.isAwaitingPayment()) {
+            // Nothing was paid, so there is nothing to return: just stop the provider from accepting it later.
+            paymentService.cancel(order.getPaymentTransactionId());
+            order.setPaymentStatus(PaymentStatus.CANCELED);
+            note = reason;
+        } else {
+            String refundId = paymentService.refund(order.getPaymentTransactionId(), order.getTotal());
+            order.setPaymentStatus(PaymentStatus.REFUNDED);
+            note = reason + ". Refund issued (" + refundId + ")";
+        }
+        order.setPaymentClientSecret(null);
+        order.setPaymentPixCode(null);
+        order.setPaymentExpiresAt(null);
 
-        changeStatus(order, OrderStatus.CANCELED, reason + ". Refund issued (" + refundId + ")");
+        changeStatus(order, OrderStatus.CANCELED, note);
+    }
+
+    // ---- payment results (called by PaymentEvents and PaymentExpiryJob, never by a customer) ----------------------
+
+    /** The provider confirmed the money. Package-private: only the payment code may move an order to PAID. */
+    void settlePaid(Order order, PaymentGateway.CardDetails card) {
+        order.setStatus(OrderStatus.PAID);
+        order.setPaymentStatus(PaymentStatus.PAID);
+        order.setPaymentClientSecret(null);
+        order.setPaymentPixCode(null);
+        order.setPaymentExpiresAt(null);
+        order.setPaymentFailure(null);
+        order.setUpdatedAt(LocalDateTime.now());
+
+        String how = "Pix";
+        if (order.getPaymentMethod() == PaymentMethod.CARD) {
+            order.setPaymentCardBrand(card == null ? null : card.brand());
+            order.setPaymentCardLast4(card == null ? null : card.last4());
+            how = card == null ? "card" : card.brand() + " ****" + card.last4();
+        }
+        order.addHistory(OrderStatus.PAID, "Payment approved (" + how + ")");
+        eventPublisher.publishEvent(new OrderPlacedEvent(order.getId()));
+    }
+
+    /** The customer tried a card and it was refused. The order keeps waiting so they can try again. */
+    void recordPaymentFailure(Order order, String reason) {
+        order.setPaymentFailure(reason);
+        order.setUpdatedAt(LocalDateTime.now());
+        order.addHistory(OrderStatus.AWAITING_PAYMENT, "Payment attempt failed: " + reason);
+    }
+
+    /** Gives an unpaid order back its stock and coupon. */
+    void cancelUnpaid(Order order, String reason) {
+        cancelOrder(order, reason, null);
+    }
+
+    /** Called by the expiry job for each order whose payment window has closed. */
+    @Transactional
+    public void expireIfUnpaid(Long id) {
+        Order order = orderRepository.findByIdForUpdate(id).orElse(null);
+        // Re-checked under the lock: the customer may have paid between the job's query and now.
+        if (order == null || !order.isAwaitingPayment() || order.getPaymentExpiresAt() == null
+                || order.getPaymentExpiresAt().isAfter(LocalDateTime.now())) {
+            return;
+        }
+        cancelOrder(order, "Payment not received in time", null);
     }
 
     private List<StockMovement> reserveStock(Cart cart, User user) {
@@ -264,7 +340,7 @@ public class OrderService {
         }
     }
 
-    private Order buildOrder(User user, GuestContact guest, CheckoutService.Checkout checkout, PaymentResult payment) {
+    private Order buildOrder(User user, GuestContact guest, CheckoutService.Checkout checkout, PaymentMethod method) {
         Cart cart = checkout.cart();
         ShippingAddress destination = checkout.destination();
         LocalDateTime now = LocalDateTime.now();
@@ -275,7 +351,7 @@ public class OrderService {
             order.setGuestName(guest.name().trim());
             order.setGuestEmail(guest.email().trim().toLowerCase());
         }
-        order.setStatus(OrderStatus.PAID);
+        order.setStatus(OrderStatus.AWAITING_PAYMENT);
         order.setCouponCode(cart.getCoupon() == null ? null : cart.getCoupon().getCode());
         order.setSubtotal(checkout.subtotal());
         order.setDiscount(checkout.discount());
@@ -284,16 +360,14 @@ public class OrderService {
         order.setShippingDays(checkout.shipping().estimatedDays());
         order.setTotal(checkout.total());
         order.setShippingAddress(destination);
-        order.setPaymentTransactionId(payment.transactionId());
-        order.setPaymentCardBrand(payment.cardBrand());
-        order.setPaymentCardLast4(payment.cardLast4());
+        order.setPaymentProvider(paymentService.provider());
+        order.setPaymentMethod(method);
+        order.setPaymentStatus(PaymentStatus.PENDING);
+        order.setPaymentExpiresAt(paymentService.expiryFrom(now));
         order.setCreatedAt(now);
         order.setUpdatedAt(now);
 
         cart.getItems().forEach(item -> order.addItem(toOrderItem(item, checkout.pricing())));
-
-        order.addHistory(OrderStatus.PAID,
-                "Payment approved (" + payment.cardBrand() + " ****" + payment.cardLast4() + ")");
 
         return order;
     }

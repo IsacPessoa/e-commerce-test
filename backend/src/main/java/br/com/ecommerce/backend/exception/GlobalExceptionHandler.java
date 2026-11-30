@@ -1,5 +1,6 @@
 package br.com.ecommerce.backend.exception;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +18,7 @@ import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -173,6 +175,25 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.PAYMENT_REQUIRED).body(Map.of(
                 "timestamp", LocalDateTime.now(),
                 "status", HttpStatus.PAYMENT_REQUIRED.value(),
+                "message", ex.getMessage()
+        ));
+    }
+
+    @ExceptionHandler(PaymentGatewayException.class)
+    public ResponseEntity<Map<String, Object>> handlePaymentGateway(PaymentGatewayException ex) {
+        log.error("Payment provider refused a request: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of(
+                "timestamp", LocalDateTime.now(),
+                "status", HttpStatus.BAD_GATEWAY.value(),
+                "message", "The payment provider could not process the request"
+        ));
+    }
+
+    @ExceptionHandler(InvalidWebhookException.class)
+    public ResponseEntity<Map<String, Object>> handleInvalidWebhook(InvalidWebhookException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
+                "timestamp", LocalDateTime.now(),
+                "status", HttpStatus.BAD_REQUEST.value(),
                 "message", ex.getMessage()
         ));
     }

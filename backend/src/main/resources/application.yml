@@ -48,6 +48,16 @@ app:
   admin:
     email: admin@shop.local
     password: admin12345
+  payment:
+    # fake   = simulated provider: cards answer at once, Pix waits for a simulated payment. Needs no account.
+    # stripe = Stripe in test mode (cards). Needs the three values below; see docs/payments.md.
+    provider: fake
+    # How long an unpaid order holds its stock before it is canceled.
+    expiry-minutes: 30
+    stripe:
+      secret-key: ${STRIPE_SECRET_KEY:}
+      publishable-key: ${STRIPE_PUBLISHABLE_KEY:}
+      webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
   demo-data:
     # Creates a sample catalog when the store has no products. The docker-compose stack turns it on.
     enabled: false

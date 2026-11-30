@@ -56,6 +56,8 @@ public abstract class AbstractIT {
         registry.add("spring.datasource.password", () -> Database.CONTAINER.getPassword());
         registry.add("spring.jpa.show-sql", () -> "false");
         registry.add("app.storage.local-dir", UPLOADS::toString);
+        // The key the payment tests sign provider notifications with.
+        registry.add("app.payment.stripe.webhook-secret", () -> "whsec_integration_tests");
     }
 
     /** Nothing leaves the machine: e-mails are captured here and ViaCEP is never called. */

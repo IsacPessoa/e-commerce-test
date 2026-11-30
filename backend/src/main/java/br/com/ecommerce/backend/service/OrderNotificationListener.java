@@ -2,6 +2,9 @@ package br.com.ecommerce.backend.service;
 
 import br.com.ecommerce.backend.entity.Order;
 import br.com.ecommerce.backend.entity.OrderStatus;
+import br.com.ecommerce.backend.entity.PaymentMethod;
+import br.com.ecommerce.backend.entity.PaymentStatus;
+import br.com.ecommerce.backend.event.OrderAwaitingPaymentEvent;
 import br.com.ecommerce.backend.event.OrderPlacedEvent;
 import br.com.ecommerce.backend.event.OrderStatusChangedEvent;
 import br.com.ecommerce.backend.repository.OrderRepository;
@@ -42,6 +45,16 @@ public class OrderNotificationListener {
     @Async
     @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onAwaitingPayment(OrderAwaitingPaymentEvent event) {
+        notify(event.orderId(), order -> emailService.send(
+                order.contactEmail(),
+                "Order PED-" + order.getId() + ": " + headline(OrderStatus.AWAITING_PAYMENT),
+                buildAwaitingPayment(order)));
+    }
+
+    @Async
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onStatusChanged(OrderStatusChangedEvent event) {
         notify(event.orderId(), order -> emailService.send(
                 order.contactEmail(),
@@ -65,7 +78,20 @@ public class OrderNotificationListener {
             case DELIVERED -> "your order was delivered";
             case CANCELED -> "your order was canceled";
             case PAID -> "payment confirmed";
+            case AWAITING_PAYMENT -> "waiting for your payment";
         };
+    }
+
+    private String buildAwaitingPayment(Order order) {
+        String deadline = order.getPaymentExpiresAt() == null ? "" : " We are holding your items until "
+                + order.getPaymentExpiresAt().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm")) + ".";
+        String how = order.getPaymentMethod() == PaymentMethod.PIX
+                ? "Pay with the Pix code on the order page."
+                : "Complete the card payment on the order page.";
+        return "Hi " + order.contactName() + ",\n\nWe received order PED-" + order.getId() + " (total R$ "
+                + order.getTotal() + ") and it is waiting for your payment." + deadline + "\n" + how
+                + (order.isGuest() ? "" : "\n\nOpen the order: " + frontendUrl + "/orders/" + order.getId())
+                + trackingLine(order);
     }
 
     private String buildConfirmation(Order order) {
@@ -88,7 +114,7 @@ public class OrderNotificationListener {
                 + "Delivery to: " + a.getRecipient() + ", " + a.getStreet() + ", " + a.getNumber()
                 + " - " + a.getNeighborhood() + ", " + a.getCity() + "/" + a.getState() + " (CEP " + a.getCep() + ")\n"
                 + "Estimated delivery: " + order.getShippingDays() + " day(s) after dispatch\n\n"
-                + "Paid with " + order.getPaymentCardBrand() + " ending in " + order.getPaymentCardLast4() + "."
+                + paidWith(order)
                 + trackingLine(order);
     }
 
@@ -98,14 +124,26 @@ public class OrderNotificationListener {
             case SHIPPED -> "Your order has been dispatched. Estimated delivery in "
                     + order.getShippingDays() + " day(s)." + shipmentDetails(order);
             case DELIVERED -> "Your order was delivered. We hope you enjoy it!";
-            case CANCELED -> "Your order was canceled and R$ " + order.getTotal() + " was refunded to your "
-                    + order.getPaymentCardBrand() + " ending in " + order.getPaymentCardLast4() + ".";
+            case CANCELED -> order.getPaymentStatus() == PaymentStatus.CANCELED
+                    ? "Your order was canceled. No payment was taken."
+                    : "Your order was canceled and R$ " + order.getTotal() + " was refunded to your "
+                            + (order.getPaymentMethod() == PaymentMethod.PIX ? "Pix payment."
+                            : order.getPaymentCardBrand() + " ending in " + order.getPaymentCardLast4() + ".");
             case PAID -> "Your payment was confirmed.";
+            case AWAITING_PAYMENT -> "Your order is waiting for the payment.";
         };
 
         return "Hi " + order.contactName() + ",\n\n" + detail + "\n\nOrder PED-" + order.getId()
                 + " - total R$ " + order.getTotal()
                 + trackingLine(order);
+    }
+
+    private String paidWith(Order order) {
+        if (order.getPaymentMethod() == PaymentMethod.PIX) {
+            return "Paid with Pix.";
+        }
+        return order.getPaymentCardBrand() == null ? "Paid by card."
+                : "Paid with " + order.getPaymentCardBrand() + " ending in " + order.getPaymentCardLast4() + ".";
     }
 
     private String shipmentDetails(Order order) {
