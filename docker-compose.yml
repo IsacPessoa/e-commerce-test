@@ -42,6 +42,8 @@ services:
       APP_FRONTEND_URL: http://localhost:${FRONTEND_PORT:-8088}
       # Sample catalog on the first start; does nothing once the store has products.
       APP_DEMO_DATA_ENABLED: "true"
+      # Rate limiting counts per client address; the frontend's nginx sets X-Real-IP, so trust that header (and only it).
+      APP_SECURITY_CLIENT_IP_HEADER: X-Real-IP
       # fake = no account needed. stripe = Stripe in test mode; the keys go in .env (see docs/payments.md).
       APP_PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-fake}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
