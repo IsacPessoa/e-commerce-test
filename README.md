@@ -101,6 +101,9 @@ flowchart LR
   a promoção não altera o histórico. O checkout envia o total que o cliente viu (`expectedTotal`); se o preço mudou no meio do
   caminho, o servidor responde **409** em vez de cobrar outro valor.
 - **Promoção calculada na hora**, sem copiar preço para as variações: não há agendador nem dado velho quando o prazo termina.
+- **Segurança básica de serviço público** ([`docs/security.md`](docs/security.md)): perfil `prod` que **se recusa a iniciar** com segredo
+  fraco ou de desenvolvimento, limite de tentativas (login por conta e por endereço, cadastro, reset de senha, compra de visitante) com
+  `429` e `Retry-After`, login que gasta o mesmo tempo para e-mail desconhecido, CSP e cabeçalhos no nginx, Dependabot.
 - **Pagamento assíncrono e idempotente.** O pedido nasce `AWAITING_PAYMENT` com estoque e cupom reservados; o provedor confirma por
   **webhook** (assinatura HMAC conferida em tempo constante, com tolerância de tempo contra replay). Cada evento é registrado com
   `INSERT ... ON CONFLICT DO NOTHING` na mesma transação que o aplica, então repetição, repetição simultânea e retry do provedor são
@@ -117,7 +120,7 @@ cd backend
 ./mvnw verify    # + integração com PostgreSQL 16 real (Testcontainers), ~25 s
 ```
 
-Mais de 190 testes. Os de integração sobem a **aplicação inteira** contra um PostgreSQL em contêiner, constroem o banco do zero pelas
+Mais de 220 testes. Os de integração sobem a **aplicação inteira** contra um PostgreSQL em contêiner, constroem o banco do zero pelas
 migrações e nunca tocam o banco de desenvolvimento. Os de concorrência foram validados por **mutação** (quebrei o código de propósito
 e conferi que o teste falha). Detalhes em [`docs/testing.md`](docs/testing.md).
 
@@ -152,7 +155,7 @@ Para criar o catálogo de demonstração no ambiente local (só age se não houv
 ```
 backend/    API Spring Boot (controller, service, repository, entity, dto, security, storage) + testes
 frontend/   SPA React (pages, components, cart, catalog, auth, lib) + nginx.conf e Dockerfile
-docs/       testing.md (estratégia de testes), payments.md (pagamento assíncrono e webhooks) e design-backlog.md
+docs/       testing.md (testes), payments.md (pagamento e webhooks), security.md (segurança) e design-backlog.md
 .github/    pipeline de CI
 ```
 
@@ -163,7 +166,8 @@ docs/       testing.md (estratégia de testes), payments.md (pagamento assíncro
 - Pix só no provedor simulado (o Pix real na Stripe exige conta do Brasil); sem boleto nem parcelamento. O adaptador da Stripe foi
   verificado contra um servidor falso e payloads assinados, **não** contra a Stripe real (ver `docs/payments.md`)
 - Frete calculado por região e valor, sem integração com transportadora
-- Senha do administrador e segredos de exemplo no `application.yml`; sem limite de tentativas de login
+- Os segredos de desenvolvimento estão no repositório de propósito (perfil `dev`); em produção use `SPRING_PROFILES_ACTIVE=prod`.
+  Sem 2FA, sem renovação de token e com limites de tentativa em memória (uma instância). O que fica de fora está em `docs/security.md`
 - Fotos em disco local (a interface `FileStorage` já isola isso para trocar por S3)
 - Textos de linha do tempo e e-mails em inglês; a interface é em português
 

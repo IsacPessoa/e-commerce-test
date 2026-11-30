@@ -45,6 +45,7 @@ Ajudantes em `src/test/java/.../it/`:
 | `CouponAdminIT` | regras do CRUD, código imutável, exclusão só sem uso, edição não apaga o contador de usos |
 | `PhotosIT` | upload validado pelo conteúdo, limites, ordem, exclusão com o arquivo, chaves maliciosas |
 | `PaymentsIT` | **pagamento assíncrono**: pedido que espera e reserva estoque, webhook assinado, repetição (também simultânea), assinatura forjada, falha de cartão, expiração, pagamento tardio estornado, pagamento × prazo no mesmo instante |
+| `RateLimitIT` | **limite de tentativas**: conta travada mesmo para a senha certa, sucesso zera as falhas, *password spraying*, cadastro, reset por endereço e por e-mail (sem revelar quem tem conta), compra de visitante, o limite desligável |
 | `DashboardIT` | vendas por período, comparação, série diária, pendências, estoque baixo |
 | `GuestCartCleanupIT` | limpeza de carrinhos de visitante abandonados |
 
@@ -54,6 +55,7 @@ Um teste que nunca falha não prova nada. Os de concorrência foram conferidos c
 
 - Removi a condição atômica de limite de usos do cupom (`CouponRepository.consumeUse`): `ConcurrencyIT` falhou.
 - Removi o bloqueio de linha dos pedidos (`@Lock` em `OrderRepository`): os testes de cancelamento duplicado e de avanço simultâneo falharam.
+- Limite de tentativas (ver [`security.md`](security.md)): sem a checagem do bloqueio no login, sem o registro das falhas e sem o limite por caixa de entrada, o `RateLimitIT` falhou.
 - Pagamentos (ver [`payments.md`](payments.md)): sem o registro de idempotência do webhook, sem a trava de linha no job de expiração, sem a conferência da assinatura e sem o estorno do pagamento tardio, o `PaymentsIT` falhou em todos os casos.
 
 Para repetir a verificação, altere a linha, rode a classe e restaure com `git checkout -- <arquivo>`.
