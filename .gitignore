@@ -1,0 +1,8 @@
+.DS_Store
+.idea
+*.iml
+.vscode/*
+!.vscode/extensions.json
+
+# Design hand-off archive, not part of the code.
+/*.zip

@@ -1,3 +1,9 @@
+# Whole store in one command:   docker compose up --build
+#   Store   http://localhost:8088        (override with FRONTEND_PORT)
+#   Mailpit http://localhost:8025        (every e-mail the store sends lands here)
+#
+# Only developing? Start just the infrastructure and run backend and frontend from the IDE/terminal:
+#   docker compose up -d postgres mailpit
 services:
   postgres:
     image: postgres:16
@@ -10,6 +16,11 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ecommerce -d ecommerce_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   mailpit:
     image: axllent/mailpit
@@ -18,5 +29,56 @@ services:
       - "1025:1025"
       - "8025:8025"
 
+  backend:
+    build:
+      context: ./backend
+      provenance: false
+      sbom: false
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/ecommerce_db
+      SPRING_MAIL_HOST: mailpit
+      SPRING_JPA_SHOW_SQL: "false"
+      # Links in e-mails (order tracking, password reset) point at the published frontend.
+      APP_FRONTEND_URL: http://localhost:${FRONTEND_PORT:-8088}
+      # Sample catalog on the first start; does nothing once the store has products.
+      APP_DEMO_DATA_ENABLED: "true"
+      # Demo credentials. Anything that is not a demo must override them (and the JWT secret).
+      APP_ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@shop.local}
+      APP_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin12345}
+    volumes:
+      - uploads_data:/data/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      # The JRE image has no curl; a raw HTTP request over bash's /dev/tcp is enough.
+      # /dev/tcp is a bash feature (CMD-SHELL would use dash), hence the explicit bash.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080 &&
+          printf 'GET /api/products HTTP/1.0\r\n\r\n' >&3 &&
+          head -n1 <&3 | grep -q ' 200'
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  frontend:
+    build:
+      context: ./frontend
+      provenance: false
+      sbom: false
+    ports:
+      - "${FRONTEND_PORT:-8088}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
 volumes:
   postgres_data:
+  uploads_data:
