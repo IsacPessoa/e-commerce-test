@@ -45,13 +45,13 @@ Legenda de esforço: **P** (pequeno, até meio dia), **M** (médio, 1 a 2 dias),
 
 ## Prioridade média
 
-### 4. Pix (esforço M a G)
-- **Design**: aba Pix com QR code, **5% de desconto**, "R$ X no Pix" no produto.
-- **Falta**: método de pagamento Pix no gateway fake, pedido que nasce **aguardando pagamento** (novo status `AWAITING_PAYMENT`), confirmação assíncrona (endpoint que simula o webhook), expiração, e a regra do desconto de 5% (guardar no pedido).
+### 4. Pix ✅ feito (restam detalhes)
+- **Feito**: o pagamento virou **assíncrono** (ver [`docs/payments.md`](payments.md)): o pedido nasce `AWAITING_PAYMENT` com estoque e cupom reservados, e a confirmação chega por **webhook** idempotente. Pix no provedor simulado (QR Code, "copia e cola", prazo de 30 minutos, botão que simula o banco), expiração automática que devolve estoque e cupom, e reembolso automático de pagamento que chega depois do prazo.
+- **Falta**: o **desconto de 5% no Pix** do design (guardar no pedido); Pix **real** na Stripe (exige conta Stripe do Brasil; hoje o adaptador da Stripe só faz cartão); aviso por e-mail antes de o prazo acabar.
 
 ### 5. Boleto (esforço M)
 - **Design**: "gerado após finalizar o pedido, compensação em até 3 dias úteis".
-- **Falta**: mesmo mecanismo do Pix (pagamento assíncrono), mais geração de linha digitável fake e vencimento. Compartilha o trabalho de pedido aguardando pagamento com o item 4.
+- **Falta**: o mecanismo de pagamento assíncrono já existe (item 4); falta um método `BOLETO` no provedor, com linha digitável fake e vencimento em dias (e não em minutos).
 
 ### 6. Parcelamento no cartão (esforço M)
 - **Design**: "10x de R$ X sem juros" nos cards, no produto e no carrinho, e seletor de parcelas no cartão.

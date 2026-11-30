@@ -34,10 +34,12 @@ Para testar o checkout:
 |---|---|
 | Cartão aprovado | `4242 4242 4242 4242` (qualquer validade futura e CVV) |
 | Cartão recusado | `4000 0000 0000 0002` |
+| Pix | escolha Pix no checkout e use o botão "Simular pagamento" (faz o papel do banco) |
 | Cupons | `WELCOME10` (10%), `MENOS20` (R$ 20 em compras acima de R$ 100) |
 
-> O pagamento é **simulado**: nenhum cartão real é cobrado nem enviado a lugar nenhum.
-> Mude a porta da loja com `FRONTEND_PORT=9000 docker compose up --build`.
+> Por padrão o pagamento é **simulado**: nenhum cartão real é cobrado nem enviado a lugar nenhum, e não precisa de conta em nada.
+> Para pagar de verdade em **modo teste da Stripe**, veja [`docs/payments.md`](docs/payments.md).
+> Mude a porta da loja com `FRONTEND_PORT=9000 docker compose up --build` (ou use um arquivo `.env`, modelo em `.env.example`).
 
 ## O que tem
 
@@ -46,7 +48,8 @@ Para testar o checkout:
 - **Promoções ao vivo** (preço riscado, selo de desconto, contagem regressiva, página de ofertas) e **cupons**
 - Carrinho e compra **sem login** (o carrinho do visitante é incorporado à conta quando ele entra)
 - Cálculo de frete por CEP (consulta ViaCEP) e frete grátis acima de um valor
-- Checkout com resumo, cartão simulado, confirmação e **e-mails transacionais**
+- Checkout com resumo, **cartão e Pix**, confirmação e **e-mails transacionais**
+- **Pagamento assíncrono**: o pedido nasce aguardando pagamento (estoque reservado por 30 min), um **webhook** o confirma, e o prazo vencido devolve estoque e cupom. Provedor simulado ou **Stripe em modo teste**
 - Acompanhamento do pedido com linha do tempo e código de rastreio; visitantes acompanham por um link assinado
 - Cadastro, login e recuperação de senha
 
@@ -59,6 +62,7 @@ Para testar o checkout:
 | | |
 |---|---|
 | ![Produto](docs/screenshots/produto.png)<br>**Produto com promoção e contagem regressiva** | ![Sacola](docs/screenshots/sacola.png)<br>**Sacola com barra de frete grátis e preço promocional** |
+| ![Pix](docs/screenshots/pagamento-pix.png)<br>**Pedido aguardando o Pix (QR Code, prazo, reserva de estoque)** | ![Cartão na Stripe](docs/screenshots/pagamento-cartao-stripe.png)<br>**Cartão no campo seguro da Stripe (o número não passa pelo nosso servidor)** |
 | ![Rastreio do pedido](docs/screenshots/pedido-rastreio.png)<br>**Acompanhamento por link assinado (sem conta)** | ![E-mails](docs/screenshots/mailpit.png)<br>**E-mails transacionais (Mailpit)** |
 | ![Resumo do admin](docs/screenshots/admin-resumo.png)<br>**Admin: resumo de vendas** | ![Pedidos no admin](docs/screenshots/admin-pedidos.png)<br>**Admin: pedidos** |
 | ![Produto no admin](docs/screenshots/admin-produto.png)<br>**Admin: variações, estoque e fotos** | ![Versão mobile](docs/screenshots/mobile-home.png)<br>**Versão mobile** |
@@ -69,9 +73,11 @@ Para testar o checkout:
 flowchart LR
     B[Navegador] -->|HTTP| N["nginx<br/>(SPA + proxy /api)"]
     N -->|/api| A["Spring Boot 4<br/>Java 21"]
-    A --> P[("PostgreSQL 16<br/>Flyway V1–V13")]
+    A --> P[("PostgreSQL 16<br/>Flyway V1–V14")]
     A -->|SMTP| M[Mailpit]
     A --> F[("Volume de fotos<br/>FileStorage")]
+    A <-->|"cria o pagamento / webhook assinado"| S["Stripe (sandbox)<br/>ou provedor simulado"]
+    B -.->|"cartão direto na Stripe.js"| S
 ```
 
 - **Backend** (`backend/`): API REST em camadas (controller → service → repository), Spring Security com JWT, JPA/Hibernate com
@@ -95,6 +101,11 @@ flowchart LR
   a promoção não altera o histórico. O checkout envia o total que o cliente viu (`expectedTotal`); se o preço mudou no meio do
   caminho, o servidor responde **409** em vez de cobrar outro valor.
 - **Promoção calculada na hora**, sem copiar preço para as variações: não há agendador nem dado velho quando o prazo termina.
+- **Pagamento assíncrono e idempotente.** O pedido nasce `AWAITING_PAYMENT` com estoque e cupom reservados; o provedor confirma por
+  **webhook** (assinatura HMAC conferida em tempo constante, com tolerância de tempo contra replay). Cada evento é registrado com
+  `INSERT ... ON CONFLICT DO NOTHING` na mesma transação que o aplica, então repetição, repetição simultânea e retry do provedor são
+  inofensivos. Pagamento que chega depois do prazo é **estornado**, e pagamento × prazo no mesmo instante termina em um estado coerente
+  (testado em paralelo). Detalhes e diagrama em [`docs/payments.md`](docs/payments.md).
 - **Upload de foto validado pelo conteúdo** (bytes mágicos, arquivo truncado, dimensões, SVG recusado), nome gerado e limite por produto.
 - **O papel do usuário é lido do banco a cada requisição**, não do token: rebaixar um administrador vale na hora.
 
@@ -106,7 +117,7 @@ cd backend
 ./mvnw verify    # + integração com PostgreSQL 16 real (Testcontainers), ~25 s
 ```
 
-Mais de 150 testes. Os de integração sobem a **aplicação inteira** contra um PostgreSQL em contêiner, constroem o banco do zero pelas
+Mais de 190 testes. Os de integração sobem a **aplicação inteira** contra um PostgreSQL em contêiner, constroem o banco do zero pelas
 migrações e nunca tocam o banco de desenvolvimento. Os de concorrência foram validados por **mutação** (quebrei o código de propósito
 e conferi que o teste falha). Detalhes em [`docs/testing.md`](docs/testing.md).
 
@@ -141,7 +152,7 @@ Para criar o catálogo de demonstração no ambiente local (só age se não houv
 ```
 backend/    API Spring Boot (controller, service, repository, entity, dto, security, storage) + testes
 frontend/   SPA React (pages, components, cart, catalog, auth, lib) + nginx.conf e Dockerfile
-docs/       testing.md (estratégia de testes) e design-backlog.md (o que o design pede e o que falta)
+docs/       testing.md (estratégia de testes), payments.md (pagamento assíncrono e webhooks) e design-backlog.md
 .github/    pipeline de CI
 ```
 
@@ -149,7 +160,8 @@ docs/       testing.md (estratégia de testes) e design-backlog.md (o que o desi
 
 É um projeto de aprendizado, e isto está **fora** do escopo atual:
 
-- Pagamento simulado (sem gateway); sem Pix, boleto ou parcelamento
+- Pix só no provedor simulado (o Pix real na Stripe exige conta do Brasil); sem boleto nem parcelamento. O adaptador da Stripe foi
+  verificado contra um servidor falso e payloads assinados, **não** contra a Stripe real (ver `docs/payments.md`)
 - Frete calculado por região e valor, sem integração com transportadora
 - Senha do administrador e segredos de exemplo no `application.yml`; sem limite de tentativas de login
 - Fotos em disco local (a interface `FileStorage` já isola isso para trocar por S3)

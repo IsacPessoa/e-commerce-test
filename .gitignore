@@ -1,4 +1,7 @@
 .DS_Store
+
+# Local overrides and secrets (see .env.example)
+.env
 .idea
 *.iml
 .vscode/*

@@ -42,6 +42,11 @@ services:
       APP_FRONTEND_URL: http://localhost:${FRONTEND_PORT:-8088}
       # Sample catalog on the first start; does nothing once the store has products.
       APP_DEMO_DATA_ENABLED: "true"
+      # fake = no account needed. stripe = Stripe in test mode; the keys go in .env (see docs/payments.md).
+      APP_PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-fake}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       # Demo credentials. Anything that is not a demo must override them (and the JWT secret).
       APP_ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@shop.local}
       APP_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin12345}
