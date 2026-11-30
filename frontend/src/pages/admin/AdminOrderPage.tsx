@@ -8,6 +8,7 @@ import { Alert, Breadcrumb, Button, Card, EmptyState, Field, Loading, StatusBadg
 import { useFetch } from '../../hooks/useFetch'
 import TrackingForm, { type TrackingValues } from './TrackingForm'
 import {
+  describePayment,
   formatBRL,
   formatCep,
   formatDateTime,
@@ -28,7 +29,8 @@ export default function AdminOrderPage() {
 
   async function changeStatus(status: OrderStatus, extra?: Record<string, string | null>) {
     // Marking as shipped is confirmed by submitting the tracking form, so no second prompt there.
-    const verb = status === 'CANCELED' ? 'Cancelar o pedido, devolver o estoque e estornar o pagamento?' : `Mudar o status para "${STATUS_LABEL[status]}"? O cliente receberá um e-mail.`
+    const unpaid = data?.order.status === 'AWAITING_PAYMENT'
+    const verb = status === 'CANCELED' ? (unpaid ? 'Cancelar o pedido e devolver o estoque? Nada foi cobrado.' : 'Cancelar o pedido, devolver o estoque e estornar o pagamento?') : `Mudar o status para "${STATUS_LABEL[status]}"? O cliente receberá um e-mail.`
     if (!extra && !window.confirm(verb)) return
 
     setBusy(true)
@@ -80,6 +82,7 @@ export default function AdminOrderPage() {
   const { order, customerName, customerEmail, guest } = data
   const a = order.shippingAddress
   const next = NEXT_STATUSES[order.status]
+  const payment = describePayment(order.payment)
 
   return (
     <div className="flex flex-col gap-6">
@@ -256,9 +259,10 @@ export default function AdminOrderPage() {
           <Card className="text-sm leading-relaxed">
             <h2 className="mb-2 font-semibold">Pagamento</h2>
             <p>
-              {order.payment.cardBrand} •••• {order.payment.cardLast4}
+              {payment.how} · {payment.state}
             </p>
-            <p className="text-xs break-all text-faint">{order.payment.transactionId}</p>
+            {order.payment.failure && <p className="text-xs text-danger">Última tentativa: {order.payment.failure}</p>}
+            {order.payment.transactionId && <p className="text-xs break-all text-faint">{order.payment.transactionId}</p>}
           </Card>
         </div>
       </div>

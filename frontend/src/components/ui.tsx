@@ -192,6 +192,7 @@ export function EmptyState({ children }: { children: ReactNode }) {
 }
 
 const BADGE_STYLES: Record<OrderStatus, string> = {
+  AWAITING_PAYMENT: 'bg-sand text-[#7a5c1c]',
   PAID: 'bg-mint text-forest',
   PROCESSING: 'bg-terra-soft text-[#a4512d]',
   SHIPPED: 'bg-sand text-ink',

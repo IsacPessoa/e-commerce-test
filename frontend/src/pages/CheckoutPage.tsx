@@ -6,6 +6,8 @@ import type {
   CepInfo,
   CheckoutSummary,
   Order,
+  PaymentConfig,
+  PaymentMethod,
   ShippingEstimate,
   ShippingMethod,
   ShippingQuote,
@@ -16,7 +18,15 @@ import ProductImage from '../components/ProductImage'
 import { PriceTag } from '../components/PromoParts'
 import { Alert, Button, Container, EmptyState, Field, Loading } from '../components/ui'
 import { useFetch } from '../hooks/useFetch'
-import { formatBRL, formatCep, formatDays, maskCep, SHIPPING_LABEL, variationLabel } from '../lib/format'
+import {
+  formatBRL,
+  formatCep,
+  formatDays,
+  maskCep,
+  PAYMENT_METHOD_LABEL,
+  SHIPPING_LABEL,
+  variationLabel,
+} from '../lib/format'
 
 const EMPTY_ADDRESS = {
   recipient: '',
@@ -174,12 +184,23 @@ function NewAddressForm({
   )
 }
 
+type PaymentInput = { method: PaymentMethod; cardHolder?: string; cardNumber?: string; expiry?: string; cvv?: string }
+
+/**
+ * The payment step. What it asks depends on the provider: with the simulated one the card is typed here; with
+ * Stripe the card goes straight to Stripe on the next screen (it never passes through this app), and Pix is just
+ * a code shown after the order is placed.
+ */
 function PaymentForm({
+  config,
+  method,
   disabled,
   onPay,
 }: {
+  config: PaymentConfig | undefined
+  method: PaymentMethod
   disabled: boolean
-  onPay: (payment: { cardHolder: string; cardNumber: string; expiry: string; cvv: string }) => Promise<void>
+  onPay: (payment: PaymentInput) => Promise<void>
 }) {
   const [card, setCard] = useState({
     cardHolder: 'TEST USER',
@@ -192,12 +213,14 @@ function PaymentForm({
   const set = (field: keyof typeof card) => (e: { target: { value: string } }) =>
     setCard((current) => ({ ...current, [field]: e.target.value }))
 
+  const typesCardHere = method === 'CARD' && config?.provider === 'FAKE'
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     if (busy || disabled) return
     setBusy(true)
     try {
-      await onPay(card)
+      await onPay(typesCardHere ? { method, ...card } : { method })
     } finally {
       setBusy(false)
     }
@@ -205,26 +228,45 @@ function PaymentForm({
 
   return (
     <form id="payment-form" onSubmit={onSubmit} className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Número do cartão" value={card.cardNumber} onChange={set('cardNumber')} required className="col-span-2" />
-        <Field label="Nome impresso" value={card.cardHolder} onChange={set('cardHolder')} required className="col-span-2" />
-        <Field label="Validade (MM/AA)" value={card.expiry} onChange={set('expiry')} required />
-        <Field label="CVV" value={card.cvv} onChange={set('cvv')} required />
-      </div>
-      <details className="text-xs text-faint">
-        <summary className="cursor-pointer">Cartões de teste</summary>
-        <ul className="mt-1.5 list-disc pl-5 leading-relaxed">
-          <li>4242 4242 4242 4242: aprovado (Visa)</li>
-          <li>5555 5555 5555 4444: aprovado (Mastercard)</li>
-          <li>4000 0000 0000 0002: recusado</li>
-          <li>4000 0000 0000 9995: saldo insuficiente</li>
-        </ul>
-      </details>
+      {typesCardHere && (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Número do cartão" value={card.cardNumber} onChange={set('cardNumber')} required className="col-span-2" />
+            <Field label="Nome impresso" value={card.cardHolder} onChange={set('cardHolder')} required className="col-span-2" />
+            <Field label="Validade (MM/AA)" value={card.expiry} onChange={set('expiry')} required />
+            <Field label="CVV" value={card.cvv} onChange={set('cvv')} required />
+          </div>
+          <details className="text-xs text-faint">
+            <summary className="cursor-pointer">Cartões de teste</summary>
+            <ul className="mt-1.5 list-disc pl-5 leading-relaxed">
+              <li>4242 4242 4242 4242: aprovado (Visa)</li>
+              <li>5555 5555 5555 4444: aprovado (Mastercard)</li>
+              <li>4000 0000 0000 0002: recusado</li>
+              <li>4000 0000 0000 9995: saldo insuficiente</li>
+            </ul>
+          </details>
+        </>
+      )}
+      {method === 'CARD' && config?.provider === 'STRIPE' && (
+        <p className="rounded-xl bg-sand-2 px-4 py-3 text-sm leading-relaxed text-muted">
+          Você digita o cartão na próxima tela, direto no campo seguro da Stripe. O número não passa por este site.
+        </p>
+      )}
+      {method === 'PIX' && (
+        <p className="rounded-xl bg-sand-2 px-4 py-3 text-sm leading-relaxed text-muted">
+          Depois de finalizar, mostramos o QR Code e o código copia e cola. Seus itens ficam reservados por{' '}
+          {config?.expiryMinutes ?? 30} minutos.
+        </p>
+      )}
       <Button type="submit" variant="accent" disabled={disabled || busy} className="lg:hidden">
-        {busy ? 'Processando…' : 'Finalizar pagamento'}
+        {busy ? 'Processando…' : submitLabel(method, config)}
       </Button>
     </form>
   )
+}
+
+function submitLabel(method: PaymentMethod, config: PaymentConfig | undefined) {
+  return method === 'CARD' && config?.provider === 'FAKE' ? 'Finalizar pagamento' : 'Finalizar pedido'
 }
 
 export default function CheckoutPage() {
@@ -268,9 +310,14 @@ export default function CheckoutPage() {
         : null
   const summary = useFetch<CheckoutSummary>(summaryPath)
 
+  const paymentConfig = useFetch<PaymentConfig>('/api/payments/config')
+  const methods = paymentConfig.data?.methods ?? ['CARD']
+  const [chosenPayment, setChosenPayment] = useState<PaymentMethod>('CARD')
+  const paymentMethod = methods.includes(chosenPayment) ? chosenPayment : methods[0]
+
   const contactOk = !isGuest || (contact.name.trim().length > 1 && /^\S+@\S+\.\S+$/.test(contact.email.trim()))
 
-  async function placeOrder(payment: { cardHolder: string; cardNumber: string; expiry: string; cvv: string }) {
+  async function placeOrder(payment: PaymentInput) {
     setOrderError(null)
     if (!contactOk) {
       setOrderError('Informe seu nome e um e-mail válido para receber o pedido.')
@@ -503,11 +550,23 @@ export default function CheckoutPage() {
 
           <section className="flex flex-col gap-3.5">
             <SectionTitle>{`${3 + step}. Forma de pagamento`}</SectionTitle>
-            <div className="rounded-xl border-[1.5px] border-terra bg-terra-soft px-3.5 py-3.5 text-center text-sm font-medium">
-              Cartão
+            <div className="flex gap-2.5">
+              {methods.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setChosenPayment(m)}
+                  aria-pressed={paymentMethod === m}
+                  className={`flex-1 cursor-pointer rounded-xl border-[1.5px] px-3.5 py-3.5 text-center text-sm font-medium transition-colors ${
+                    paymentMethod === m ? 'border-terra bg-terra-soft' : 'border-edge bg-paper hover:border-ink'
+                  }`}
+                >
+                  {PAYMENT_METHOD_LABEL[m]}
+                </button>
+              ))}
             </div>
             {orderError && <Alert type="error">{orderError}</Alert>}
-            <PaymentForm disabled={!canPay} onPay={placeOrder} />
+            <PaymentForm config={paymentConfig.data} method={paymentMethod} disabled={!canPay} onPay={placeOrder} />
           </section>
         </div>
 
@@ -565,7 +624,7 @@ export default function CheckoutPage() {
             disabled={!canPay}
             className="lift mt-2 hidden cursor-pointer rounded-[10px] bg-terra py-3.5 text-[15px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 lg:block"
           >
-            Finalizar pagamento
+            {submitLabel(paymentMethod, paymentConfig.data)}
           </button>
           <div className="text-center text-xs text-faint">Ambiente de teste: nenhum valor é cobrado de verdade.</div>
         </aside>

@@ -119,7 +119,19 @@ export interface CheckoutSummary {
   total: number
 }
 
-export type OrderStatus = 'PAID' | 'PROCESSING' | 'SHIPPED' | 'DELIVERED' | 'CANCELED'
+export type OrderStatus = 'AWAITING_PAYMENT' | 'PAID' | 'PROCESSING' | 'SHIPPED' | 'DELIVERED' | 'CANCELED'
+
+export type PaymentMethod = 'CARD' | 'PIX'
+export type PaymentStatus = 'PENDING' | 'PAID' | 'CANCELED' | 'REFUNDED'
+
+/** What the checkout needs to draw its payment step (GET /api/payments/config). */
+export interface PaymentConfig {
+  provider: 'FAKE' | 'STRIPE'
+  methods: PaymentMethod[]
+  /** Only with Stripe; it is public by design. */
+  publishableKey: string | null
+  expiryMinutes: number
+}
 
 export interface OrderItem {
   productId: number | null
@@ -168,10 +180,25 @@ export interface Order {
   shippingPrice: number
   shippingDays: number
   total: number
-  payment: { transactionId: string; cardBrand: string; cardLast4: string }
+  payment: OrderPayment
   timeline: OrderEvent[]
   /** Null until the order is dispatched. */
   shipment: Shipment | null
+}
+
+export interface OrderPayment {
+  transactionId: string | null
+  method: PaymentMethod
+  status: PaymentStatus
+  cardBrand: string | null
+  cardLast4: string | null
+  /** The next three only come while the payment is pending. */
+  pixCode: string | null
+  /** What the browser needs to confirm a card with Stripe. */
+  clientSecret: string | null
+  expiresAt: string | null
+  /** Why the last card attempt was refused. */
+  failure: string | null
 }
 
 export interface Shipment {

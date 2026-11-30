@@ -33,6 +33,7 @@ export const SHIPPING_LABEL: Record<ShippingMethod, string> = {
 }
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {
+  AWAITING_PAYMENT: 'Aguardando pagamento',
   PAID: 'Pago',
   PROCESSING: 'Em separação',
   SHIPPED: 'Enviado',
@@ -44,6 +45,8 @@ export const FREE_SHIPPING_FROM = 300
 
 /** Mirrors the backend state machine (OrderStatus.canTransitionTo); the backend stays the authority. */
 export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
+  // Only the payment provider can mark an order as paid; the admin can only give up on it.
+  AWAITING_PAYMENT: ['CANCELED'],
   PAID: ['PROCESSING', 'CANCELED'],
   PROCESSING: ['SHIPPED', 'CANCELED'],
   SHIPPED: ['DELIVERED'],
@@ -81,3 +84,25 @@ export const COUPON_STATUS_LABEL: Record<CouponStatus, string> = {
 
 export const formatDiscount = (coupon: Pick<Coupon, 'discountType' | 'discountValue'>) =>
   coupon.discountType === 'PERCENTAGE' ? `${coupon.discountValue}%` : formatBRL(coupon.discountValue)
+
+export const PAYMENT_METHOD_LABEL: Record<'CARD' | 'PIX', string> = {
+  CARD: 'Cartão',
+  PIX: 'Pix',
+}
+
+/** "Visa com final 4242", "Pix", or what is still missing. */
+export function describePayment(payment: {
+  method: 'CARD' | 'PIX'
+  status: 'PENDING' | 'PAID' | 'CANCELED' | 'REFUNDED'
+  cardBrand: string | null
+  cardLast4: string | null
+}) {
+  const how =
+    payment.method === 'PIX'
+      ? 'Pix'
+      : payment.cardLast4
+        ? `${payment.cardBrand ?? 'Cartão'} com final ${payment.cardLast4}`
+        : 'Cartão'
+  const state = { PENDING: 'aguardando pagamento', PAID: 'pago', CANCELED: 'não pago', REFUNDED: 'estornado' }[payment.status]
+  return { how, state }
+}

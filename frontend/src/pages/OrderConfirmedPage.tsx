@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import type { Order } from '../api/types'
+import PayPanel from '../components/PayPanel'
 import { Alert, Container, Loading } from '../components/ui'
 import { useFetch } from '../hooks/useFetch'
 import { formatBRL, formatCep, formatDays, SHIPPING_LABEL } from '../lib/format'
@@ -8,7 +9,7 @@ import { formatBRL, formatCep, formatDays, SHIPPING_LABEL } from '../lib/format'
 /** `guest`: a visitor's order, read through its signed link (/pedido/:token/confirmado). */
 export default function OrderConfirmedPage({ guest = false }: { guest?: boolean }) {
   const { id, token } = useParams()
-  const { data: order, error, loading } = useFetch<Order>(guest ? `/api/orders/guest/${token}` : `/api/orders/${id}`)
+  const { data: order, error, loading, reload } = useFetch<Order>(guest ? `/api/orders/guest/${token}` : `/api/orders/${id}`)
   const [copied, setCopied] = useState(false)
   const trackingPath = guest ? `/pedido/${token}` : `/orders/${id}`
   const trackingUrl = `${window.location.origin}${trackingPath}`
@@ -33,16 +34,42 @@ export default function OrderConfirmedPage({ guest = false }: { guest?: boolean 
   if (!order) return null
 
   const a = order.shippingAddress
+  const waiting = order.status === 'AWAITING_PAYMENT'
+  const lapsed = order.status === 'CANCELED' && order.payment.status === 'CANCELED'
 
   return (
-    <Container width={560} className="flex flex-col items-center gap-4 pt-24 text-center">
-      <div className="grid h-[72px] w-[72px] place-items-center rounded-full bg-forest text-[32px] text-cream">✓</div>
-      <h1 className="mt-2 font-serif text-[clamp(38px,5vw,52px)] leading-none font-normal">Pedido confirmado</h1>
+    <Container width={waiting ? 720 : 560} className="flex flex-col items-center gap-4 pt-24 text-center">
+      <div
+        className={`grid h-[72px] w-[72px] place-items-center rounded-full text-[32px] text-cream ${
+          waiting ? 'bg-terra' : lapsed ? 'bg-faint' : 'bg-forest'
+        }`}
+      >
+        {waiting ? '…' : lapsed ? '×' : '✓'}
+      </div>
+      <h1 className="mt-2 font-serif text-[clamp(38px,5vw,52px)] leading-none font-normal">
+        {waiting ? 'Falta o pagamento' : lapsed ? 'Pedido cancelado' : 'Pedido confirmado'}
+      </h1>
       <p className="leading-relaxed text-muted">
-        Obrigado pela compra! Pedido <strong className="text-ink">#{order.id}</strong> no valor de{' '}
-        <strong className="text-ink">{formatBRL(order.total)}</strong>.{' '}
-        {guest ? 'Enviamos os detalhes e o link de acompanhamento para o e-mail informado.' : 'Enviamos os detalhes para o seu e-mail.'}
+        {waiting ? (
+          <>
+            Recebemos o pedido <strong className="text-ink">#{order.id}</strong> no valor de{' '}
+            <strong className="text-ink">{formatBRL(order.total)}</strong>. Ele só segue para separação depois do pagamento.
+          </>
+        ) : lapsed ? (
+          <>O prazo de pagamento do pedido <strong className="text-ink">#{order.id}</strong> terminou e nada foi cobrado. Os itens voltaram para a loja.</>
+        ) : (
+          <>
+            Obrigado pela compra! Pedido <strong className="text-ink">#{order.id}</strong> no valor de{' '}
+            <strong className="text-ink">{formatBRL(order.total)}</strong>.{' '}
+            {guest ? 'Enviamos os detalhes e o link de acompanhamento para o e-mail informado.' : 'Enviamos os detalhes para o seu e-mail.'}
+          </>
+        )}
       </p>
+      {waiting && (
+        <div className="w-full text-left">
+          <PayPanel order={order} onChanged={reload} />
+        </div>
+      )}
       <div className="w-full rounded-[14px] border border-line bg-paper px-5 py-4 text-left text-sm leading-relaxed text-muted">
         <strong className="text-ink">Entrega</strong>
         <br />

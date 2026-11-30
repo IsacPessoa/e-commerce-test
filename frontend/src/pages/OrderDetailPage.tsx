@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, errorMessage } from '../api/client'
 import type { Order } from '../api/types'
+import PayPanel from '../components/PayPanel'
 import ProductImage from '../components/ProductImage'
 import { PriceTag } from '../components/PromoParts'
 import TrackingCard from '../components/TrackingCard'
@@ -11,6 +12,7 @@ import {
   formatBRL,
   formatCep,
   formatDateTime,
+  describePayment,
   formatDays,
   SHIPPING_LABEL,
   STATUS_LABEL,
@@ -26,7 +28,7 @@ export default function OrderDetailPage({ guest = false }: { guest?: boolean }) 
   const [busy, setBusy] = useState(false)
 
   async function cancel() {
-    if (!window.confirm('Cancelar este pedido? O pagamento será estornado.')) return
+    if (!window.confirm(order?.status === 'AWAITING_PAYMENT' ? 'Cancelar este pedido? Nada foi cobrado.' : 'Cancelar este pedido? O pagamento será estornado.')) return
     setBusy(true)
     setCancelError(null)
     try {
@@ -52,7 +54,8 @@ export default function OrderDetailPage({ guest = false }: { guest?: boolean }) 
   }
   if (!order) return null
 
-  const cancelable = order.status === 'PAID' || order.status === 'PROCESSING'
+  const cancelable = order.status === 'AWAITING_PAYMENT' || order.status === 'PAID' || order.status === 'PROCESSING'
+  const payment = describePayment(order.payment)
   const a = order.shippingAddress
 
   return (
@@ -68,6 +71,12 @@ export default function OrderDetailPage({ guest = false }: { guest?: boolean }) 
         <StatusBadge status={order.status} />
       </div>
       <p className="mb-7 text-sm text-faint">Feito em {formatDateTime(order.createdAt)}</p>
+
+      {order.status === 'AWAITING_PAYMENT' && (
+        <div className="mb-6">
+          <PayPanel order={order} onChanged={reload} />
+        </div>
+      )}
 
       <div className="flex flex-wrap items-start gap-8">
         <div className="flex flex-[1_1_520px] flex-col gap-6">
@@ -152,9 +161,9 @@ export default function OrderDetailPage({ guest = false }: { guest?: boolean }) 
           <Card className="text-sm">
             <h2 className="mb-2 font-semibold">Pagamento</h2>
             <p>
-              {order.payment.cardBrand} com final {order.payment.cardLast4}
+              {payment.how} · {payment.state}
             </p>
-            <p className="text-xs break-all text-faint">{order.payment.transactionId}</p>
+            {order.payment.transactionId && <p className="text-xs break-all text-faint">{order.payment.transactionId}</p>}
           </Card>
 
           {cancelError && <Alert type="error">{cancelError}</Alert>}
