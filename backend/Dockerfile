@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- build ---------------------------------------------------------------
-FROM eclipse-temurin:21-jdk AS build
+FROM eclipse-temurin:25-jdk AS build
 WORKDIR /build
 
 # Dependencies first: this layer is rebuilt only when the pom changes.
@@ -14,7 +14,7 @@ COPY src src
 RUN ./mvnw -B -q -DskipTests package && cp target/backend-*-SNAPSHOT.jar app.jar
 
 # ---- run -----------------------------------------------------------------
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 WORKDIR /app
 
 RUN useradd --system --uid 10001 --create-home app \
