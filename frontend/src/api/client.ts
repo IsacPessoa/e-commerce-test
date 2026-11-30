@@ -62,7 +62,10 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
       tokenStore.clear()
       window.dispatchEvent(new Event('auth:logout'))
     }
-    const message = (data as { message?: string } | null)?.message
+    const message =
+      response.status === 429
+        ? tooManyAttempts(response.headers.get('Retry-After'))
+        : (data as { message?: string } | null)?.message
     throw new ApiError(response.status, message ?? `Request failed (${response.status})`)
   }
 
@@ -71,6 +74,14 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   }
 
   return data as T
+}
+
+/** The server limits how often some actions can be tried (login, sign-up...); say for how long, in plain words. */
+function tooManyAttempts(retryAfter: string | null): string {
+  const seconds = Number(retryAfter)
+  if (!Number.isFinite(seconds) || seconds <= 0) return 'Muitas tentativas. Tente novamente em alguns minutos.'
+  if (seconds < 90) return `Muitas tentativas. Tente novamente em ${Math.ceil(seconds)} segundos.`
+  return `Muitas tentativas. Tente novamente em cerca de ${Math.ceil(seconds / 60)} minutos.`
 }
 
 export function errorMessage(error: unknown): string {

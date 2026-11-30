@@ -12,6 +12,7 @@ import br.com.ecommerce.backend.exception.InvalidCredentialsException;
 import br.com.ecommerce.backend.exception.InvalidTokenException;
 import br.com.ecommerce.backend.repository.PasswordResetTokenRepository;
 import br.com.ecommerce.backend.repository.UserRepository;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -45,9 +46,22 @@ public class AuthService {
         return userRepository.save(user);
     }
 
+    /** A real BCrypt hash of nothing in particular, so an unknown e-mail costs the same time as a wrong password. */
+    private String dummyHash;
+
+    @PostConstruct
+    void createDummyHash() {
+        dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
+    }
+
     public String login(LoginRequest request) {
-        User user = userRepository.findByEmail(request.email())
-                .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
+        User user = userRepository.findByEmail(request.email()).orElse(null);
+        if (user == null) {
+            // Without this the answer arrives much faster for unknown e-mails (no hashing), which tells an attacker
+            // which addresses have an account even though both cases return the same message.
+            passwordEncoder.matches(request.password(), dummyHash);
+            throw new InvalidCredentialsException("Invalid email or password");
+        }
 
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new InvalidCredentialsException("Invalid email or password");

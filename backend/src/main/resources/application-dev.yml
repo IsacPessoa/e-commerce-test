@@ -1,0 +1,26 @@
+# Development values: obvious on purpose, and useless anywhere else. The prod profile refuses to start with any of them.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/ecommerce_db
+    username: ecommerce
+    password: ecommerce
+
+  jpa:
+    show-sql: true
+
+  mail:
+    host: localhost
+    port: 1025
+
+app:
+  frontend-url: http://localhost:5173
+  guest:
+    # Signs the links that let a visitor follow their order.
+    order-link-secret: dev-only-order-link-secret-change-me-0123456789
+  admin:
+    email: admin@shop.local
+    password: admin12345
+
+jwt:
+  # Base64 of "dev-only-jwt-secret-never-use-it-in-production-0123456789".
+  secret: ZGV2LW9ubHktand0LXNlY3JldC1uZXZlci11c2UtaXQtaW4tcHJvZHVjdGlvbi0wMTIzNDU2Nzg5

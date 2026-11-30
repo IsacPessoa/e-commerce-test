@@ -8,7 +8,10 @@ import br.com.ecommerce.backend.dto.UpdateCartItemRequest;
 import br.com.ecommerce.backend.entity.Cart;
 import br.com.ecommerce.backend.entity.User;
 import br.com.ecommerce.backend.security.GuestTokens;
+import br.com.ecommerce.backend.security.ClientIp;
+import br.com.ecommerce.backend.security.RateLimits;
 import br.com.ecommerce.backend.service.CartOwner;
+import jakarta.servlet.http.HttpServletRequest;
 import br.com.ecommerce.backend.service.CartService;
 import br.com.ecommerce.backend.service.Pricing;
 import br.com.ecommerce.backend.service.PricingService;
@@ -27,6 +30,8 @@ public class CartController {
 
     private final CartService cartService;
     private final PricingService pricingService;
+    private final RateLimits limits;
+    private final ClientIp clientIp;
 
     @GetMapping
     public CartResponse getCart(CartOwner owner) {
@@ -35,7 +40,10 @@ public class CartController {
 
     @PostMapping("/items")
     public CartResponse addItem(CartOwner owner,
-                                @Valid @RequestBody AddCartItemRequest request) {
+                                @Valid @RequestBody AddCartItemRequest request, HttpServletRequest http) {
+        if (!owner.isUser()) {
+            limits.guestCart(clientIp.of(http));
+        }
         return toResponse(cartService.addItem(owner, request.productVariationId(), request.quantity()));
     }
 

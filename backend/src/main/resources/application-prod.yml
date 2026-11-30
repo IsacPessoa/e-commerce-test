@@ -1,0 +1,32 @@
+# Production: no defaults for anything secret. A missing variable stops the app at startup with the name of the
+# variable, which is far better than running with a guessable value. SecretsGuard also rejects weak and development values.
+spring:
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USER}
+    password: ${DATABASE_PASSWORD}
+
+  mail:
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+app:
+  frontend-url: ${FRONTEND_URL}
+  guest:
+    order-link-secret: ${ORDER_LINK_SECRET}
+  admin:
+    email: ${ADMIN_EMAIL}
+    password: ${ADMIN_PASSWORD}
+  demo-data:
+    enabled: ${DEMO_DATA:false}
+
+jwt:
+  secret: ${JWT_SECRET}

@@ -32,7 +32,7 @@ public final class Api {
         }
     }
 
-    public record Res(int status, String body, String contentType) {
+    public record Res(int status, String body, String contentType, String retryAfter) {
 
         public <T> T at(String path) {
             return JsonPath.read(body, path);
@@ -118,7 +118,7 @@ public final class Api {
         try {
             MvcResult result = mvc.perform(builder).andReturn();
             return new Res(result.getResponse().getStatus(), result.getResponse().getContentAsString(),
-                    result.getResponse().getContentType());
+                    result.getResponse().getContentType(), result.getResponse().getHeader("Retry-After"));
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }

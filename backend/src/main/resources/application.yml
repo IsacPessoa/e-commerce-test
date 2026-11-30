@@ -1,20 +1,20 @@
+# Nothing secret lives in this file. Secrets and connection details come from a profile:
+#   dev  (the default)  application-dev.yml: values for a laptop, deliberately obvious and useless anywhere else
+#   prod                application-prod.yml: every secret is a required environment variable, and the app refuses
+#                       to start if one is missing, weak or still a development value (see SecretsGuard)
 spring:
   application:
     name: backend
 
-  datasource:
-    url: jdbc:postgresql://localhost:5432/ecommerce_db
-    username: ecommerce
-    password: ecommerce
+  profiles:
+    default: dev
 
   jpa:
     hibernate:
       ddl-auto: validate
-    show-sql: true
+    show-sql: false
 
   mail:
-    host: localhost
-    port: 1025
     properties:
       mail:
         smtp:
@@ -37,17 +37,17 @@ spring:
 app:
   frontend-url: http://localhost:5173
   guest:
-    # Signs the links that let a visitor follow their order. Dev-only value: change it in any real deployment.
-    order-link-secret: dev-only-order-link-secret-change-me-0123456789
     cart-retention-days: 30
   shipping:
     # Where the customer follows a Correios package. {code} is replaced by the tracking code.
     correios-tracking-url: https://rastreamento.correios.com.br/app/index.php?objetos={code}
   storage:
     local-dir: uploads
-  admin:
-    email: admin@shop.local
-    password: admin12345
+  security:
+    # Which request header carries the real client address, for rate limiting. Leave empty unless your own reverse
+    # proxy sets it (otherwise anyone could pick the address they are counted under). See docs/security.md.
+    client-ip-header: ${CLIENT_IP_HEADER:}
+    # Limits are in RateLimitProperties; set app.security.rate-limit.enabled=false only for local experiments.
   payment:
     # fake   = simulated provider: cards answer at once, Pix waits for a simulated payment. Needs no account.
     # stripe = Stripe in test mode (cards). Needs the three values below; see docs/payments.md.
@@ -63,5 +63,4 @@ app:
     enabled: false
 
 jwt:
-  secret: RQoHBv9/cdavBvIRGDsT8UYxPtSi0OAKHiu/aDW7YaQ=
   expiration: 3600000

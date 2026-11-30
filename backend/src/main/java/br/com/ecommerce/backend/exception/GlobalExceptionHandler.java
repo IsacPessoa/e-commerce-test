@@ -189,6 +189,17 @@ public class GlobalExceptionHandler {
         ));
     }
 
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<Map<String, Object>> handleTooManyRequests(TooManyRequestsException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", String.valueOf(ex.getRetryAfterSeconds()))
+                .body(Map.of(
+                        "timestamp", LocalDateTime.now(),
+                        "status", HttpStatus.TOO_MANY_REQUESTS.value(),
+                        "message", ex.getMessage()
+                ));
+    }
+
     @ExceptionHandler(InvalidWebhookException.class)
     public ResponseEntity<Map<String, Object>> handleInvalidWebhook(InvalidWebhookException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
