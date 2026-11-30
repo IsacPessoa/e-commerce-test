@@ -48,6 +48,9 @@ app:
   admin:
     email: admin@shop.local
     password: admin12345
+  demo-data:
+    # Creates a sample catalog when the store has no products. The docker-compose stack turns it on.
+    enabled: false
 
 jwt:
   secret: RQoHBv9/cdavBvIRGDsT8UYxPtSi0OAKHiu/aDW7YaQ=
